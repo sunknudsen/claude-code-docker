@@ -6,7 +6,7 @@ if [ ! -f /home/claude/.claude/.claude.json ]; then
   cp /etc/claude/.claude.json /home/claude/.claude/.claude.json
 fi
 
-ln --force --symbolic /home/claude/.claude/.claude.json /home/claude/.claude.json
+ln --force --symbolic .claude/.claude.json /home/claude/.claude.json
 
 if [ ! -f /home/claude/.claude/CLAUDE.md ]; then
   mkdir -p /home/claude/.claude
