@@ -19,7 +19,7 @@ $ docker build \
 
 ## Run Claude Code on Apple silicon
 
-> Heads-up: using `DISABLE_TELEMETRY=1` does not work, see [troubleshooting](https://code.claude.com/docs/en/remote-control#%E2%80%9Dremote-control-is-not-yet-enabled-for-your-account%E2%80%9D).
+> Heads-up: setting `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` or `DISABLE_TELEMETRY=1` [environment variables](https://code.claude.com/docs/en/env-vars) may break Remote Control, see [troubleshooting](https://code.claude.com/docs/en/remote-control#%E2%80%9Dremote-control-is-not-yet-enabled-for-your-account%E2%80%9D).
 
 ```console
 $ utilities/run.sh /Users/sunknudsen/Code/superbacked/superbacked-website
