@@ -94,6 +94,10 @@ fi
 
 docker run \
   --cap-drop ALL \
+  --env LC_TERMINAL \
+  --env LC_TERMINAL_VERSION \
+  --env TERM_PROGRAM \
+  --env TERM_PROGRAM_VERSION \
   "${env_file_args[@]}" \
   --interactive \
   --rm \
