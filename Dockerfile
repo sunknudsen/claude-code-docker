@@ -8,7 +8,7 @@ RUN addgroup --gid 1001 --system  claude && \
 
 # Install curl and git
 RUN apt-get update && \
-    apt-get install --yes curl git && \
+    apt-get install --yes curl git nano && \
     apt-get clean && \
     rm --force --recursive /var/lib/apt/lists/*
 
