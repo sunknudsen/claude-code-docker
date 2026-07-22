@@ -13,4 +13,8 @@ if [ ! -f /home/claude/.claude/CLAUDE.md ]; then
   cp /etc/claude/CLAUDE.md /home/claude/.claude/CLAUDE.md
 fi
 
+if [ ! -f /home/claude/.claude/settings.json ]; then
+  cp /etc/claude/settings.json /home/claude/.claude/settings.json
+fi
+
 exec "$@"

@@ -8,12 +8,23 @@ $ colima start \
   --cpu 2 \
   --disk 20 \
   --memory 4 \
-  --mount /Users/sunknudsen/Code/superbacked/superbacked-website:w \
   --mount-type virtiofs
 
 $ docker build \
   --file Dockerfile \
   --tag claude-code:latest \
+  .
+```
+
+## Build claude-code:latest container with Node.js (optional)
+
+> Heads-up: use `--build-arg node_version=<version>` to override default Node.js version.
+
+```console
+$ docker build \
+  --file Dockerfile \
+  --tag claude-code:latest \
+  --target claude-node \
   .
 ```
 

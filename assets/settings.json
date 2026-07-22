@@ -1,0 +1,7 @@
+{
+  "model": "fable",
+  "spinnerTipsEnabled": false,
+  "switchModelsOnFlag": false,
+  "terminalProgressBarEnabled": false,
+  "tui": "fullscreen"
+}

@@ -14,7 +14,8 @@ RUN apt-get update && \
 
 # Copy assets
 RUN mkdir --mode=755 /etc/claude
-COPY --chmod=644 CLAUDE.md /etc/claude/CLAUDE.md
+COPY --chmod=644 assets/CLAUDE.md /etc/claude/CLAUDE.md
+COPY --chmod=644 assets/settings.json /etc/claude/settings.json
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
 
 USER claude
@@ -38,3 +39,27 @@ WORKDIR /home/claude
 
 # Set entry point
 ENTRYPOINT ["docker-entrypoint.sh"]
+
+FROM claude AS claude-node
+
+USER root
+
+# Install Node.js
+ARG node_version=22.23.1
+RUN dpkg_architecture=$(dpkg --print-architecture) && \
+    case "${dpkg_architecture}" in \
+      amd64) node_architecture="x64" ;; \
+      arm64) node_architecture="arm64" ;; \
+      *) echo "Error: unsupported architecture: ${dpkg_architecture}" && exit 1 ;; \
+    esac && \
+    cd /tmp && \
+    curl --fail --location --show-error --silent --remote-name "https://nodejs.org/dist/v${node_version}/node-v${node_version}-linux-${node_architecture}.tar.gz" && \
+    curl --fail --location --show-error --silent --remote-name "https://nodejs.org/dist/v${node_version}/SHASUMS256.txt" && \
+    grep " node-v${node_version}-linux-${node_architecture}.tar.gz$" SHASUMS256.txt | sha256sum --check && \
+    tar --directory /usr/local --extract --file "node-v${node_version}-linux-${node_architecture}.tar.gz" --no-same-owner --strip-components 1 && \
+    rm --force "node-v${node_version}-linux-${node_architecture}.tar.gz" SHASUMS256.txt
+
+USER claude
+
+# Default to claude stage (use --target claude-node to include Node.js)
+FROM claude

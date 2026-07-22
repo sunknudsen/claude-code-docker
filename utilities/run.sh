@@ -24,6 +24,10 @@ Arguments:
 
 Options:
   --no-stop     Do not stop Colima when exiting container
+  --publish <port>[:<port>]
+                Publish container port to host using <host>:<container>
+                notation (defaults to same port on both ends, can be
+                specified multiple times)
   -h, --help    Show this help message
 
 Description:
@@ -36,6 +40,7 @@ EOF
 fi
 
 mount_paths=()
+publish_ports=()
 stop_colima=true
 
 while [[ $# -gt 0 ]]; do
@@ -43,6 +48,18 @@ while [[ $# -gt 0 ]]; do
     --no-stop)
       stop_colima=false
       shift
+      ;;
+    --publish)
+      if [[ ! "${2}" =~ ^[0-9]+(:[0-9]+)?$ ]]; then
+        echo "${red}Error: invalid publish port: ${2}${normal}" >&2
+        exit 1
+      fi
+      if [[ "${2}" == *:* ]]; then
+        publish_ports+=("${2}")
+      else
+        publish_ports+=("${2}:${2}")
+      fi
+      shift 2
       ;;
     -h|--help)
       shift
@@ -71,12 +88,17 @@ for mount_path in "${mount_paths[@]}"; do
 done
 
 colima_mount_args=()
+docker_publish_args=()
 docker_volume_args=()
 
 for mount_path in "${mount_paths[@]}"; do
   mount_name=$(basename "${mount_path}")
   colima_mount_args+=(--mount "${mount_path}:w")
   docker_volume_args+=(--volume "${mount_path}:/home/claude/${mount_name}")
+done
+
+for publish_port in "${publish_ports[@]}"; do
+  docker_publish_args+=(--publish "${publish_port}")
 done
 
 colima start \
@@ -100,6 +122,7 @@ docker run \
   --env TERM_PROGRAM_VERSION \
   "${env_file_args[@]}" \
   --interactive \
+  "${docker_publish_args[@]}" \
   --rm \
   --security-opt no-new-privileges:true \
   --tty \
