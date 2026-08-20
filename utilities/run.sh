@@ -6,10 +6,6 @@ set -o pipefail
 red=$(tput setaf 1)
 normal=$(tput sgr0)
 
-default_cpu=2
-default_disk=20
-default_memory=4
-
 project_directory=$(cd "$(dirname "${0}")" && cd ../ && pwd)
 
 if [[ "${1}" == "-h" || "${1}" == "--help" ]]; then
@@ -24,6 +20,9 @@ Arguments:
 
 Options:
   --no-stop     Do not stop Colima when exiting container
+  --package <package>
+                Install session package in ephemeral claude-code:session
+                image (can be specified multiple times)
   --publish <port>[:<port>]
                 Publish container port to host using <host>:<container>
                 notation (defaults to same port on both ends, can be
@@ -33,13 +32,16 @@ Options:
 Description:
   This script starts Claude Code by:
   1. Starting Colima with bind mount(s) using claude-code profile
-  2. Running Claude Code Docker container with bind mount(s) as volume(s)
-  3. Stopping Colima when done (unless --no-stop is set)
+  2. Building claude-code:session image (if --package is set)
+  3. Running Claude Code Docker container with bind mount(s) as volume(s)
+  4. Removing claude-code:session image when done (if --package is set)
+  5. Stopping Colima when done (unless --no-stop is set)
 EOF
   exit 0
 fi
 
 mount_paths=()
+packages=()
 publish_ports=()
 stop_colima=true
 
@@ -49,7 +51,23 @@ while [[ $# -gt 0 ]]; do
       stop_colima=false
       shift
       ;;
+    --package)
+      if [[ -z "${2:-}" ]]; then
+        echo "${red}Error: missing package name${normal}" >&2
+        exit 1
+      fi
+      if [[ ! "${2}" =~ ^[a-z0-9][a-z0-9.+-]+$ ]]; then
+        echo "${red}Error: invalid package name: ${2}${normal}" >&2
+        exit 1
+      fi
+      packages+=("${2}")
+      shift 2
+      ;;
     --publish)
+      if [[ -z "${2:-}" ]]; then
+        echo "${red}Error: missing publish port${normal}" >&2
+        exit 1
+      fi
       if [[ ! "${2}" =~ ^[0-9]+(:[0-9]+)?$ ]]; then
         echo "${red}Error: invalid publish port: ${2}${normal}" >&2
         exit 1
@@ -102,16 +120,35 @@ for publish_port in "${publish_ports[@]}"; do
 done
 
 colima start \
-  --cpu "${default_cpu}" \
-  --disk "${default_disk}" \
-  --memory "${default_memory}" \
+  --cpu 2 \
+  --disk 20 \
+  --memory 4 \
   "${colima_mount_args[@]}" \
   --mount-type virtiofs \
   --profile claude-code
 
+cleanup() {
+  if [[ "${image:-}" == "claude-code:session" ]]; then
+    docker image rm --force claude-code:session > /dev/null 2>&1 || true
+  fi
+  if [[ "${stop_colima}" == true ]]; then
+    colima stop --profile claude-code
+  fi
+}
+trap cleanup EXIT
+
 env_file_args=()
 if [[ -f "${project_directory}/.env" ]]; then
   env_file_args=(--env-file "${project_directory}/.env")
+fi
+
+image=claude-code:latest
+if [[ ${#packages[@]} -gt 0 ]]; then
+  image=claude-code:session
+  docker build \
+    --build-arg packages="${packages[*]}" \
+    --tag "${image}" \
+    - < "${project_directory}/Dockerfile.session"
 fi
 
 docker run \
@@ -128,9 +165,5 @@ docker run \
   --tty \
   --volume claude-data:/home/claude/.claude \
   "${docker_volume_args[@]}" \
-  claude-code:latest \
+  "${image}" \
   /bin/bash
-
-if [[ "${stop_colima}" == true ]]; then
-  colima stop --profile claude-code
-fi

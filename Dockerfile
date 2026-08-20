@@ -6,7 +6,7 @@ FROM base AS claude
 RUN addgroup --gid 1001 --system  claude && \
     adduser --home /home/claude --uid 1001 --system claude
 
-# Install curl and git
+# Install curl, git and nano
 RUN apt-get update && \
     apt-get install --yes curl git nano && \
     apt-get clean && \
@@ -21,7 +21,7 @@ COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
 USER claude
 
 # Install Claude Code
-RUN curl --fail --location --show-error --silent https://claude.ai/install.sh | bash
+RUN curl --fail --location --proto '=https' --show-error --silent https://claude.ai/install.sh | bash
 
 USER root
 
@@ -45,7 +45,7 @@ FROM claude AS claude-node
 USER root
 
 # Install Node.js
-ARG node_version=22.23.1
+ARG node_version=22.23.2
 RUN dpkg_architecture=$(dpkg --print-architecture) && \
     case "${dpkg_architecture}" in \
       amd64) node_architecture="x64" ;; \
@@ -53,11 +53,11 @@ RUN dpkg_architecture=$(dpkg --print-architecture) && \
       *) echo "Error: unsupported architecture: ${dpkg_architecture}" && exit 1 ;; \
     esac && \
     cd /tmp && \
-    curl --fail --location --show-error --silent --remote-name "https://nodejs.org/dist/v${node_version}/node-v${node_version}-linux-${node_architecture}.tar.gz" && \
-    curl --fail --location --show-error --silent --remote-name "https://nodejs.org/dist/v${node_version}/SHASUMS256.txt" && \
+    curl --fail --location --proto '=https' --show-error --silent --remote-name "https://nodejs.org/dist/v${node_version}/node-v${node_version}-linux-${node_architecture}.tar.gz" && \
+    curl --fail --location --proto '=https' --show-error --silent --remote-name "https://nodejs.org/dist/v${node_version}/SHASUMS256.txt" && \
     grep " node-v${node_version}-linux-${node_architecture}.tar.gz$" SHASUMS256.txt | sha256sum --check && \
     tar --directory /usr/local --extract --file "node-v${node_version}-linux-${node_architecture}.tar.gz" --no-same-owner --strip-components 1 && \
-    rm --force "node-v${node_version}-linux-${node_architecture}.tar.gz" SHASUMS256.txt
+    rm --force "node-v${node_version}-linux-${node_architecture}.tar.gz" SHASUMS256.txt /usr/local/CHANGELOG.md /usr/local/README.md
 
 USER claude
 
