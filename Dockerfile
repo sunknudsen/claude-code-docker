@@ -1,16 +1,16 @@
-FROM debian:bookworm-slim AS base
+FROM debian:trixie-slim AS base
 
 FROM base AS claude
+
+# Install adduser, curl, git and nano
+RUN apt-get update && \
+    apt-get install --yes adduser curl git nano && \
+    apt-get clean && \
+    rm --force --recursive /var/lib/apt/lists/*
 
 # Create non-root user
 RUN addgroup --gid 1001 --system  claude && \
     adduser --home /home/claude --uid 1001 --system claude
-
-# Install curl, git and nano
-RUN apt-get update && \
-    apt-get install --yes curl git nano && \
-    apt-get clean && \
-    rm --force --recursive /var/lib/apt/lists/*
 
 # Copy assets
 RUN mkdir --mode=755 /etc/claude
