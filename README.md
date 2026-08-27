@@ -4,7 +4,7 @@
 
 This [Docker](https://docs.docker.com/) template is used to run [Claude Code](https://code.claude.com/docs/en/overview) in an isolated container on Apple silicon Mac running macOS.
 
-Containers are isolated from macOS host (only explicitly mounted directories are shared), run as non-root user with all capabilities dropped and Claude Code data is persisted using `claude-data` volume.
+Containers are isolated from macOS host (only explicitly mounted directories are shared) and run as non-root user with all capabilities dropped. Claude Code data is persisted using `claude-data` volume.
 
 If you wish to support this project, please star [repo](https://github.com/sunknudsen/claude-code-docker) and consider a [donation](https://sunknudsen.com/donate).
 
@@ -80,7 +80,7 @@ $ docker build \
 
 ## Usage
 
-**Use <kbd>Ctrl+D</kbd> to exit container and stop Colima.**
+**Use <kbd>Ctrl+D</kbd> to exit container and stop Colima (unless another instance is running).**
 
 ### Run Claude Code
 
@@ -96,10 +96,28 @@ $ utilities/run.sh $HOME/Code/project
 
 > Heads-up: replace `gnupg` with desired package (more than one package can be specified) and `$HOME/Code/project` with absolute path to project.
 
-> Heads-up: session packages are installed in ephemeral `claude-code:session` image which is automatically removed when exiting container.
+> Heads-up: session packages are installed in ephemeral session image which is automatically removed when exiting container.
 
 ```console
 $ utilities/run.sh --package gnupg $HOME/Code/project
+```
+
+### Run more than one instance of Claude Code simultaneously
+
+Running more than one instance simultaneously enables concurrent Claude Code conversations, each focused on different area of project(s) (for example, one conversation working on app and another working on API).
+
+> Heads-up: replace `$HOME/Code/app` and `$HOME/Code/api` with absolute paths to projects.
+
+> Heads-up: Claude Code does not coordinate work across instances, so conflicts can arise when two conversations edit same files (consider using [git worktrees](https://code.claude.com/docs/en/common-workflows#run-parallel-sessions-with-worktrees) when conversations work on same area of project(s)).
+
+> Heads-up: instances share Colima which is stopped when exiting last container.
+
+> Heads-up: given bind mounts cannot be added to running Colima, run all instances using same paths.
+
+```console
+$ utilities/run.sh $HOME/Code/app $HOME/Code/api
+
+$ utilities/run.sh $HOME/Code/app $HOME/Code/api
 ```
 
 ## Upgrade
@@ -118,7 +136,9 @@ $ git pull
 
 ### Step 3: rebuild claude-code image
 
-> Heads-up: requires Colima to be running (see [setup](#setup) step 7) and rebuilding image will automatically upgrade Claude Code.
+> Heads-up: requires Colima to be running (see [setup](#setup) step 7).
+
+> Heads-up: rebuilding image will automatically upgrade Claude Code.
 
 > Heads-up: use `--target claude-node` if image was built with Node.js (see [setup](#setup) step 8).
 
@@ -144,7 +164,7 @@ $ docker image prune
 
 Once alias has been created, one can run `claude-code $HOME/Code/project` to start Claude Code.
 
-**Use <kbd>Ctrl+D</kbd> to exit container and stop Colima.**
+**Use <kbd>Ctrl+D</kbd> to exit container and stop Colima (unless another instance is running).**
 
 ```console
 $ cat << 'EOF' >> $HOME/.zshrc
