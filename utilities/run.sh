@@ -11,7 +11,7 @@ project_directory=$(cd "$(dirname "${0}")" && cd ../ && pwd)
 
 colima_profile=claude-code
 
-if [[ "${1}" == "-h" || "${1}" == "--help" ]]; then
+show_help() {
   cat << EOF
 Usage: run.sh [options] <mount> [<mount>...]
 
@@ -22,6 +22,10 @@ Arguments:
                 (can be specified multiple times)
 
 Options:
+  --allow-env <path|pattern>
+                Bypass safeguard for .env file(s) matching path (file
+                or directory) or glob pattern (can be specified
+                multiple times)
   --no-stop     Do not stop Colima when exiting container
   --package <package>
                 Install package in ephemeral session image
@@ -42,9 +46,9 @@ Description:
   5. Stopping Colima when done (unless --no-stop is set or another
      instance is running)
 EOF
-  exit 0
-fi
+}
 
+allow_env_values=()
 mount_paths=()
 packages=()
 publish_ports=()
@@ -52,6 +56,14 @@ stop_colima=true
 
 while [[ $# -gt 0 ]]; do
   case "${1}" in
+    --allow-env)
+      if [[ -z "${2:-}" ]]; then
+        echo "${bold}${red}Error: missing allow-env path or pattern${normal}" >&2
+        exit 1
+      fi
+      allow_env_values+=("${2}")
+      shift 2
+      ;;
     --no-stop)
       stop_colima=false
       shift
@@ -85,7 +97,8 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      shift
+      show_help
+      exit 0
       ;;
     -*)
       echo "${bold}${red}Error: unknown option: ${1}${normal}" >&2
@@ -112,6 +125,50 @@ for mount_path in "${mount_paths[@]}"; do
   normalized_mount_paths+=("$(cd "${mount_path}" && pwd)")
 done
 mount_paths=("${normalized_mount_paths[@]}")
+
+env_file_allowed() {
+  local allowed
+  for allowed in "${allow_env_values[@]}"; do
+    if [[ -d "${allowed}" ]]; then
+      allowed="${allowed%/}/*"
+    fi
+    if [[ "${1}" == ${allowed} ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+allow_env_args=()
+for allow_env_value in "${allow_env_values[@]}"; do
+  allow_env_args+=(--allow-env "${allow_env_value}")
+done
+
+for mount_path in "${mount_paths[@]}"; do
+  env_files=""
+  while IFS= read -r env_file; do
+    if [[ -z "${env_file}" ]]; then
+      continue
+    fi
+    if ! env_file_allowed "${env_file}"; then
+      env_files+="${env_file}"$'\n'
+    fi
+  done < <(find "${mount_path}" -type f \( -name ".env" -o -name ".env.*" \) ! -name ".env.sample" ! -name ".env.example" | sort)
+  env_files="${env_files%$'\n'}"
+  if [[ -n "${env_files}" ]]; then
+    echo "${bold}${red}Error: following .env file(s) in ${mount_path} may contain secrets${normal}" >&2
+    echo "${env_files}" >&2
+    if [[ -t 0 ]]; then
+      read -r -p "Move file(s) to ${HOME}/.envs/$(basename "${mount_path}") and replace file(s) with symlinks? [y/N] " reply || reply=""
+      if [[ "${reply}" == "y" || "${reply}" == "Y" ]]; then
+        "${project_directory}/utilities/relocate-dotenv.sh" "${allow_env_args[@]}" "${mount_path}"
+        continue
+      fi
+    fi
+    echo "Relocate file(s) (see README) or use --allow-env to bypass safeguard" >&2
+    exit 1
+  fi
+done
 
 colima_mount_args=()
 docker_publish_args=()
