@@ -11,25 +11,25 @@ show_help() {
   cat << EOF
 Usage: relocate-dotenv.sh [options] <project> [<project>...]
 
-Move .env file(s) to \$HOME/.envs and replace file(s) with symlinks.
+Move .env files to \$HOME/.envs and replace files with symlinks.
 
 Arguments:
   <project>     Absolute path to project (can be specified multiple times)
 
 Options:
   --allow-env <path|pattern>
-                Skip .env file(s) matching path (file or directory) or
+                Skip .env files matching path (file or directory) or
                 glob pattern (can be specified multiple times)
-  --dry-run     Show which .env file(s) would be relocated without
-                relocating file(s)
+  --dry-run     Show which .env files would be relocated without
+                relocating them
   -h, --help    Show this help message
 
 Description:
   This script prevents leaking secrets to Claude by:
-  1. Finding .env file(s) in project(s) (.env.sample and .env.example
+  1. Finding .env files in projects (.env.sample and .env.example
      are ignored)
-  2. Moving .env file(s) to \$HOME/.envs/<project>
-  3. Replacing .env file(s) with symlinks (which resolve on host but
+  2. Moving .env files to \$HOME/.envs/<project>
+  3. Replacing .env files with symlinks (which resolve on host but
      are dangling in container)
 EOF
 }
@@ -122,6 +122,6 @@ for project_path in "${project_paths[@]}"; do
     moved=true
   done < <(find "${project_path}" -type f \( -name ".env" -o -name ".env.*" \) ! -name ".env.sample" ! -name ".env.example" | sort)
   if [[ "${moved}" == false ]]; then
-    echo "No .env file(s) found in ${project_path}"
+    echo "No .env files found in ${project_path}"
   fi
 done

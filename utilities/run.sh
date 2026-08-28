@@ -23,7 +23,7 @@ Arguments:
 
 Options:
   --allow-env <path|pattern>
-                Bypass safeguard for .env file(s) matching path (file
+                Bypass safeguard for .env files matching path (file
                 or directory) or glob pattern (can be specified
                 multiple times)
   --no-stop     Do not stop Colima when exiting container
@@ -38,10 +38,10 @@ Options:
 
 Description:
   This script starts Claude Code by:
-  1. Starting Colima with bind mount(s) using claude-code profile
-     (or joining running Colima if path(s) are already mounted)
+  1. Starting Colima with bind mounts using claude-code profile
+     (or joining running Colima if paths are already mounted)
   2. Building ephemeral session image (if --package is set)
-  3. Running Claude Code Docker container with bind mount(s) as volume(s)
+  3. Running Claude Code Docker container with bind mounts as volumes
   4. Removing ephemeral session image when done (if --package is set)
   5. Stopping Colima when done (unless --no-stop is set or another
      instance is running)
@@ -156,16 +156,18 @@ for mount_path in "${mount_paths[@]}"; do
   done < <(find "${mount_path}" -type f \( -name ".env" -o -name ".env.*" \) ! -name ".env.sample" ! -name ".env.example" | sort)
   env_files="${env_files%$'\n'}"
   if [[ -n "${env_files}" ]]; then
-    echo "${bold}${red}Error: following .env file(s) in ${mount_path} may contain secrets${normal}" >&2
+    echo "${bold}${red}Error: following .env files in ${mount_path} may contain secrets${normal}" >&2
+    echo >&2
     echo "${env_files}" >&2
+    echo >&2
     if [[ -t 0 ]]; then
-      read -r -p "Move file(s) to ${HOME}/.envs/$(basename "${mount_path}") and replace file(s) with symlinks? [y/N] " reply || reply=""
+      read -r -p "Move files to ${HOME}/.envs/$(basename "${mount_path}") and replace files with symlinks? [y/N] " reply || reply=""
       if [[ "${reply}" == "y" || "${reply}" == "Y" ]]; then
         "${project_directory}/utilities/relocate-dotenv.sh" "${allow_env_args[@]}" "${mount_path}"
         continue
       fi
     fi
-    echo "Relocate file(s) (see README) or use --allow-env to bypass safeguard" >&2
+    echo "Relocate files using utilities/relocate-dotenv.sh or use --allow-env to bypass safeguard" >&2
     exit 1
   fi
 done
@@ -191,13 +193,21 @@ mount_covered() {
 }
 
 if colima status --profile "${colima_profile}" > /dev/null 2>&1; then
+  missing_mount_paths=""
   for mount_path in "${mount_paths[@]}"; do
     if ! mount_covered "${mount_path}"; then
-      echo "${bold}${red}Error: ${mount_path} is not mounted (bind mounts cannot be added to running Colima)${normal}" >&2
-      echo "Exit other Claude Code instance(s) first or use path(s) that are already mounted" >&2
-      exit 1
+      missing_mount_paths+="${mount_path}"$'\n'
     fi
   done
+  missing_mount_paths="${missing_mount_paths%$'\n'}"
+  if [[ -n "${missing_mount_paths}" ]]; then
+    echo "${bold}${red}Error: following paths are not mounted${normal}" >&2
+    echo >&2
+    echo "${missing_mount_paths}" >&2
+    echo >&2
+    echo "Given bind mounts cannot be added while Colima is running, exit other Claude Code instances or use paths that are already mounted" >&2
+    exit 1
+  fi
 else
   colima start \
     --cpu 2 \

@@ -88,24 +88,12 @@ $ docker build \
 
 > Heads-up: use `--publish <port>[:<port>]` to publish container port to host and `--no-stop` to keep Colima running when exiting container.
 
-> Heads-up: to prevent leaking secrets to Claude, mounting directories that contain `.env` file(s) is refused (`.env.sample` and `.env.example` are ignored).
+> Heads-up: to prevent leaking secrets to Claude, mounting directories that contain `.env` files is refused (`.env.sample` and `.env.example` are ignored).
 
-> Heads-up: use `--allow-env <path|pattern>` to bypass safeguard for .env file(s) matching path (file or directory) or glob pattern (for example `--allow-env "$HOME/Code/project/.env.*"`, patterns must be quoted and can be specified multiple times, and `--allow-env "*"` bypasses safeguard entirely).
+> Heads-up: use `--allow-env <path|pattern>` to bypass safeguard for .env files matching path (file or directory) or glob pattern (for example `--allow-env "$HOME/Code/project/.env.*"`, patterns must be quoted and can be specified multiple times, and `--allow-env "*"` bypasses safeguard entirely).
 
 ```console
 $ utilities/run.sh $HOME/Code/project
-```
-
-### Run Claude Code on project that contains .env file(s)
-
-> Heads-up: replace `$HOME/Code/project` with absolute path to project.
-
-> Heads-up: relocate-dotenv.sh moves .env file(s) to `$HOME/.envs/project` and replaces file(s) with symlinks and, given symlink target(s) resolve on host but are dangling in container, secrets keep working on macOS while remaining unreadable by Claude.
-
-> Heads-up: run.sh offers to run relocate-dotenv.sh when shell is interactive and `--dry-run` shows which .env file(s) would be relocated without relocating file(s).
-
-```console
-$ utilities/relocate-dotenv.sh $HOME/Code/project
 ```
 
 ### Run Claude Code with session packages
@@ -116,24 +104,6 @@ $ utilities/relocate-dotenv.sh $HOME/Code/project
 
 ```console
 $ utilities/run.sh --package gnupg $HOME/Code/project
-```
-
-### Run more than one instance of Claude Code simultaneously
-
-Running more than one instance simultaneously enables concurrent Claude Code conversations, each focused on different area of project(s) (for example, one conversation working on app and another working on API).
-
-> Heads-up: replace `$HOME/Code/app` and `$HOME/Code/api` with absolute paths to projects.
-
-> Heads-up: Claude Code does not coordinate work across instances, so conflicts can arise when two conversations edit same files (consider using [git worktrees](https://code.claude.com/docs/en/common-workflows#run-parallel-sessions-with-worktrees) when conversations work on same area of project(s)).
-
-> Heads-up: instances share Colima which is stopped when exiting last container.
-
-> Heads-up: given bind mounts cannot be added to running Colima, run all instances using same paths.
-
-```console
-$ utilities/run.sh $HOME/Code/app $HOME/Code/api
-
-$ utilities/run.sh $HOME/Code/app $HOME/Code/api
 ```
 
 ## Upgrade
