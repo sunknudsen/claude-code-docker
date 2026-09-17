@@ -61,5 +61,8 @@ RUN dpkg_architecture=$(dpkg --print-architecture) && \
 
 USER claude
 
+# Set npm prefix so npm install --global works as non-root user
+ENV NPM_CONFIG_PREFIX=/home/claude/.local
+
 # Default to claude stage (use --target claude-node to include Node.js)
 FROM claude

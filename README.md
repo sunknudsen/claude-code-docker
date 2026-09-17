@@ -71,6 +71,8 @@ $ colima start \
 
 > Heads-up: use `--target claude-node` to include [Node.js](https://nodejs.org/en) and `--build-arg node_version=<version>` to override default Node.js version.
 
+> Heads-up: npm prefix is set to `~/.local` so `npm install --global` works as non-root user (globally installed packages do not persist when exiting container).
+
 ```console
 $ docker build \
   --file Dockerfile \
