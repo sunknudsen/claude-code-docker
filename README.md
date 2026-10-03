@@ -63,11 +63,24 @@ $ colima start \
   --cpu 2 \
   --disk 20 \
   --memory 4 \
-  --mount-type virtiofs \
   --profile claude-code
 ```
 
-### Step 8: build claude-code image
+### Step 8: cap build cache
+
+> Heads-up: Docker keeps build cache of every image build (including ephemeral session images) until pruned, so cache grows unbounded — cap makes BuildKit delete least recently used cache once total exceeds budget (images, containers and volumes are not affected). Applies on next Colima start.
+
+Edit `$HOME/.colima/claude-code/colima.yaml` and replace `docker: {}` with following.
+
+```yaml
+docker:
+  builder:
+    gc:
+      enabled: true
+      defaultKeepStorage: 5GB
+```
+
+### Step 9: build claude-code image
 
 > Heads-up: use `--target claude-node` to include [Node.js](https://nodejs.org/en) and `--build-arg node_version=<version>` to override default Node.js version.
 
@@ -128,7 +141,7 @@ $ git pull
 
 > Heads-up: rebuilding image will automatically upgrade Claude Code.
 
-> Heads-up: use `--target claude-node` if image was built with Node.js (see [setup](#setup) step 8).
+> Heads-up: use `--target claude-node` if image was built with Node.js (see [setup](#setup) step 9).
 
 ```console
 $ docker build \
@@ -138,10 +151,26 @@ $ docker build \
   .
 ```
 
-### Step 4: remove dangling images
+### Step 4: reclaim disk space
+
+> Heads-up: rebuilding image leaves previous image dangling and new build cache behind, see [maintenance](#maintenance).
 
 ```console
-$ docker image prune
+$ utilities/prune.sh
+```
+
+## Maintenance
+
+### Reclaim disk space
+
+> Heads-up: can be run from another terminal while Claude Code is running (Colima is left running) or on its own (Colima is started and stopped).
+
+> Heads-up: `claude-data` volume is never touched — it holds Claude Code data and is detached (hence “unused” to Docker) whenever no container is running, so never run `docker volume prune` or `docker system prune --volumes` on claude-code profile.
+
+Removes build cache (recreated on demand by session image builds and claude-code image rebuilds) and dangling images (previous claude-code images left behind by rebuilds), then releases freed space to macOS (Colima disk is sparse file, so space is only released once freed blocks are trimmed).
+
+```console
+$ utilities/prune.sh
 ```
 
 ## Extras

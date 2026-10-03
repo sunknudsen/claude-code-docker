@@ -214,7 +214,6 @@ else
     --disk 20 \
     --memory 4 \
     "${colima_mount_args[@]}" \
-    --mount-type virtiofs \
     --profile "${colima_profile}"
 fi
 
