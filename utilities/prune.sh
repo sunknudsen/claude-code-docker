@@ -23,10 +23,10 @@ Description:
   1. Starting Colima using claude-code profile (or joining running
      Colima, for example while Claude Code is running in another
      terminal)
-  2. Removing build cache (session images and claude-code image
-     rebuilds recreate it on demand)
-  3. Removing dangling images (claude-code:latest is tagged so it is
+  2. Removing dangling images (claude-code:latest is tagged so it is
      kept, even when no container is running)
+  3. Removing build cache (session images and claude-code image
+     rebuilds recreate it on demand)
   4. Releasing freed space to macOS (Colima disk is sparse file)
   5. Stopping Colima when done (unless it was already running)
 
@@ -61,9 +61,9 @@ if ! colima status --profile "${colima_profile}" > /dev/null 2>&1; then
   stop_colima=true
 fi
 
-docker builder prune --all --force
-
 docker image prune --force
+
+docker builder prune --all --force
 
 colima ssh --profile "${colima_profile}" -- sudo fstrim --all --verbose
 

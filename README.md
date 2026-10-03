@@ -167,7 +167,7 @@ $ utilities/prune.sh
 
 > Heads-up: `claude-data` volume is never touched — it holds Claude Code data and is detached (hence “unused” to Docker) whenever no container is running, so never run `docker volume prune` or `docker system prune --volumes` on claude-code profile.
 
-Removes build cache (recreated on demand by session image builds and claude-code image rebuilds) and dangling images (previous claude-code images left behind by rebuilds), then releases freed space to macOS (Colima disk is sparse file, so space is only released once freed blocks are trimmed).
+Removes dangling images (previous claude-code images left behind by rebuilds) and build cache (recreated on demand by session image builds and claude-code image rebuilds), then releases freed space to macOS (Colima disk is sparse file, so space is only released once freed blocks are trimmed).
 
 ```console
 $ utilities/prune.sh
