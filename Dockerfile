@@ -64,5 +64,8 @@ USER claude
 # Set npm prefix so npm install --global works as non-root user
 ENV NPM_CONFIG_PREFIX=/home/claude/.local
 
+# Ignore lifecycle scripts (preinstall, postinstall, prepare, etc…) so npm install behaves like npm install --ignore-scripts
+ENV NPM_CONFIG_IGNORE_SCRIPTS=true
+
 # Default to claude stage (use --target claude-node to include Node.js)
 FROM claude

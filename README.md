@@ -86,6 +86,8 @@ docker:
 
 > Heads-up: npm prefix is set to `~/.local` so `npm install --global` works as non-root user (globally installed packages do not persist when exiting container).
 
+> Heads-up: npm is configured to ignore lifecycle scripts (`NPM_CONFIG_IGNORE_SCRIPTS=true`) so `npm install` behaves like `npm install --ignore-scripts` (use `npm install --ignore-scripts=false` to run scripts when required).
+
 ```console
 $ docker build \
   --file Dockerfile \
