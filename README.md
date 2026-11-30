@@ -82,6 +82,8 @@ docker:
 
 ### Step 9: build claude-code image
 
+> Heads-up: Claude Code auto-updates are disabled (`DISABLE_AUTOUPDATER` in `.env`) since container is ephemeral, rebuild image to upgrade Claude Code (see [upgrade](#upgrade)).
+
 > Heads-up: use `--target claude-node` to include [Node.js](https://nodejs.org/en) and `--build-arg node_version=<version>` to override default Node.js version.
 
 > Heads-up: npm prefix is set to `~/.local` so `npm install --global` works as non-root user (globally installed packages do not persist when exiting container).
