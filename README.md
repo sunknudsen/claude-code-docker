@@ -62,11 +62,14 @@ $ cp .env.sample .env
 
 ### Step 7: start [Colima](https://github.com/abiosoft/colima)
 
+> Heads-up: `--mount none` disables Colima default which mounts home directory as writable (requires Colima 0.10.0 or later), bind mounts are configured by `utilities/run.sh`.
+
 ```console
 $ colima start \
   --cpu 2 \
   --disk 20 \
   --memory 4 \
+  --mount none \
   --profile claude-code
 ```
 
@@ -129,6 +132,14 @@ $ utilities/run.sh $HOME/Code/project
 
 ```console
 $ utilities/run.sh --package gnupg $HOME/Code/project
+```
+
+### Run Claude Code without bind mounts
+
+> Heads-up: no host directories are shared and files created in container do not persist when exiting container (Claude Code data is persisted using `claude-data` volume).
+
+```console
+$ utilities/run.sh
 ```
 
 ## Upgrade

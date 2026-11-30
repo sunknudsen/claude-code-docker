@@ -15,14 +15,15 @@ colima_profile=claude-code
 
 show_help() {
   cat << EOF
-Usage: run.sh [options] <mount>[:ro|:rw] [<mount>[:ro|:rw]...]
+Usage: run.sh [options] [<mount>[:ro|:rw]...]
 
 Run Claude Code using Colima and Docker.
 
 Arguments:
   <mount>       Absolute path to directory to mount as volume, append
                 :ro to mount read-only (defaults to :rw)
-                (can be specified multiple times)
+                (can be specified multiple times, omit to run without
+                bind mounts)
 
 Options:
   --allow-env <path|pattern>
@@ -42,8 +43,8 @@ Options:
 
 Description:
   This script starts Claude Code by:
-  1. Starting Colima with bind mounts using claude-code profile
-     (or joining running Colima if paths are already mounted)
+  1. Starting Colima with bind mounts (if any) using claude-code
+     profile (or joining running Colima if paths are already mounted)
   2. Building ephemeral session image (if --package is set)
   3. Running Claude Code Docker container with bind mounts as volumes
   4. Removing ephemeral session image when done (if --package is set)
@@ -133,11 +134,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ ${#mount_paths[@]} -eq 0 ]]; then
-  echo "${bold}${red}Error: at least one bind mount path is required${normal}" >&2
-  exit 1
-fi
-
 home_directory=$(cd "${HOME}" && pwd -P)
 envs_directory="${home_directory}/.envs"
 
@@ -217,9 +213,20 @@ for index in "${!mount_paths[@]}"; do
   docker_volume_args+=(--volume "${mount_path}:/home/claude/${mount_name}:${mount_modes[${index}]}")
 done
 
+if [[ ${#colima_mount_args[@]} -eq 0 ]]; then
+  colima_mount_args=(--mount none)
+fi
+
 for publish_port in "${publish_ports[@]}"; do
   docker_publish_args+=(--publish "${publish_port}")
 done
+
+minimum_colima_version=0.10.0
+colima_version=$(colima version 2> /dev/null | head -n 1 | grep --extended-regexp --only-matching '[0-9]+\.[0-9]+\.[0-9]+' || true)
+if [[ "$(printf '%s\n' "${minimum_colima_version}" "${colima_version}" | sort --version-sort | head -n 1)" != "${minimum_colima_version}" ]]; then
+  echo "${bold}${red}Error: Colima ${minimum_colima_version} or later is required${normal}" >&2
+  exit 1
+fi
 
 export DOCKER_HOST="unix://${HOME}/.colima/${colima_profile}/docker.sock"
 

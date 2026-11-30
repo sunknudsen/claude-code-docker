@@ -49,6 +49,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+minimum_colima_version=0.10.0
+colima_version=$(colima version 2> /dev/null | head -n 1 | grep --extended-regexp --only-matching '[0-9]+\.[0-9]+\.[0-9]+' || true)
+if [[ "$(printf '%s\n' "${minimum_colima_version}" "${colima_version}" | sort --version-sort | head -n 1)" != "${minimum_colima_version}" ]]; then
+  echo "${bold}${red}Error: Colima ${minimum_colima_version} or later is required${normal}" >&2
+  exit 1
+fi
+
 export DOCKER_HOST="unix://${HOME}/.colima/${colima_profile}/docker.sock"
 
 stop_colima=false
@@ -57,6 +64,7 @@ if ! colima status --profile "${colima_profile}" > /dev/null 2>&1; then
     --cpu 2 \
     --disk 20 \
     --memory 4 \
+    --mount none \
     --profile "${colima_profile}"
   stop_colima=true
 fi
