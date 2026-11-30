@@ -13,12 +13,13 @@ colima_profile=claude-code
 
 show_help() {
   cat << EOF
-Usage: run.sh [options] <mount> [<mount>...]
+Usage: run.sh [options] <mount>[:ro|:rw] [<mount>[:ro|:rw]...]
 
 Run Claude Code using Colima and Docker.
 
 Arguments:
-  <mount>       Absolute path to directory to mount as volume
+  <mount>       Absolute path to directory to mount as volume, append
+                :ro to mount read-only (defaults to :rw)
                 (can be specified multiple times)
 
 Options:
@@ -49,6 +50,7 @@ EOF
 }
 
 allow_env_values=()
+mount_modes=()
 mount_paths=()
 packages=()
 publish_ports=()
@@ -105,7 +107,20 @@ while [[ $# -gt 0 ]]; do
       exit 1
       ;;
     *)
-      mount_paths+=("${1}")
+      case "${1}" in
+        *:ro)
+          mount_modes+=(ro)
+          mount_paths+=("${1%:ro}")
+          ;;
+        *:rw)
+          mount_modes+=(rw)
+          mount_paths+=("${1%:rw}")
+          ;;
+        *)
+          mount_modes+=(rw)
+          mount_paths+=("${1}")
+          ;;
+      esac
       shift
       ;;
   esac
@@ -116,10 +131,22 @@ if [[ ${#mount_paths[@]} -eq 0 ]]; then
   exit 1
 fi
 
+home_directory=$(cd "${HOME}" && pwd -P)
+envs_directory="${home_directory}/.envs"
+
 normalized_mount_paths=()
 for mount_path in "${mount_paths[@]}"; do
   if [[ ! -d "${mount_path}" ]]; then
     echo "${bold}${red}Error: ${mount_path} does not exist${normal}" >&2
+    exit 1
+  fi
+  physical_mount_path=$(cd "${mount_path}" && pwd -P)
+  if [[ "${home_directory}" == "${physical_mount_path}" || "${home_directory}" == "${physical_mount_path%/}"/* ]]; then
+    echo "${bold}${red}Error: ${mount_path} is home directory or one of its parents${normal}" >&2
+    exit 1
+  fi
+  if [[ "${physical_mount_path}" == "${envs_directory}" || "${physical_mount_path}" == "${envs_directory}"/* ]]; then
+    echo "${bold}${red}Error: ${mount_path} is ${HOME}/.envs or one of its subdirectories${normal}" >&2
     exit 1
   fi
   normalized_mount_paths+=("$(cd "${mount_path}" && pwd)")
@@ -176,10 +203,11 @@ colima_mount_args=()
 docker_publish_args=()
 docker_volume_args=()
 
-for mount_path in "${mount_paths[@]}"; do
+for index in "${!mount_paths[@]}"; do
+  mount_path="${mount_paths[${index}]}"
   mount_name=$(basename "${mount_path}")
   colima_mount_args+=(--mount "${mount_path}:w")
-  docker_volume_args+=(--volume "${mount_path}:/home/claude/${mount_name}")
+  docker_volume_args+=(--volume "${mount_path}:/home/claude/${mount_name}:${mount_modes[${index}]}")
 done
 
 for publish_port in "${publish_ports[@]}"; do

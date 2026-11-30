@@ -85,6 +85,7 @@ docker:
 > Heads-up: Claude Code auto-updates are disabled (`DISABLE_AUTOUPDATER` in `.env`) since container is ephemeral, rebuild image to upgrade Claude Code (see [upgrade](#upgrade)).
 
 > Heads-up: managed settings (`assets/managed-settings.json`, copied to `/etc/claude-code` and not writable by container user) set `allowManagedPermissionRulesOnly` so permission rules saved using “Yes, and don’t ask again” (written to `.claude/settings.local.json` in project) are ignored and Claude Code always asks, and disable bypass permissions mode. To pre-approve commands, add `permissions.allow` rules to `assets/managed-settings.json` and rebuild image.
+
 > Heads-up: use `--target claude-node` to include [Node.js](https://nodejs.org/en) and `--build-arg node_version=<version>` to override default Node.js version.
 
 > Heads-up: npm prefix is set to `~/.local` so `npm install --global` works as non-root user (globally installed packages do not persist when exiting container).
@@ -104,11 +105,11 @@ $ docker build \
 
 ### Run Claude Code
 
-> Heads-up: replace `$HOME/Code/project` with absolute path to project (more than one path can be specified).
+> Heads-up: replace `$HOME/Code/project` with absolute path to project (more than one path can be specified, append `:ro` to mount path read-only, defaults to `:rw`).
 
 > Heads-up: use `--publish <port>[:<port>]` to publish container port to host and `--no-stop` to keep Colima running when exiting container.
 
-> Heads-up: to prevent leaking secrets to Claude, mounting directories that contain `.env` files is refused (`.env.sample` and `.env.example` are ignored).
+> Heads-up: to prevent leaking secrets to Claude, mounting directories that contain `.env` files (`.env.sample` and `.env.example` are ignored), home directory (or one of its parents) and `$HOME/.envs` (or one of its subdirectories) is refused.
 
 > Heads-up: use `--allow-env <path|pattern>` to bypass safeguard for .env files matching path (file or directory) or glob pattern (for example `--allow-env "$HOME/Code/project/.env.*"`, patterns must be quoted and can be specified multiple times, and `--allow-env "*"` bypasses safeguard entirely).
 
@@ -182,7 +183,7 @@ $ utilities/prune.sh
 
 ### Create alias
 
-> Heads-up: replace `$HOME/claude-code-docker` with path to claude-code-docker folder and `$HOME/Code/project` with absolute path to project (more than one path can be specified).
+> Heads-up: replace `$HOME/claude-code-docker` with path to claude-code-docker folder and `$HOME/Code/project` with absolute path to project (more than one path can be specified, append `:ro` to mount path read-only, defaults to `:rw`).
 
 Once alias has been created, one can run `claude-code $HOME/Code/project` to start Claude Code.
 
