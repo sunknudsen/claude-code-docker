@@ -282,7 +282,8 @@ image_version=$(docker run --entrypoint cat --pull never --rm claude-code:latest
 if [[ "${image_version}" != "${version}" ]]; then
   echo "${bold}${red}Error: claude-code image version (${image_version:-unknown}) does not match repo version (${version})${normal}" >&2
   echo >&2
-  echo "Rebuild claude-code image (see README)" >&2
+  echo "Rebuild image using upgrade section of README (Colima left running)" >&2
+  stop_colima=false
   exit 1
 fi
 
