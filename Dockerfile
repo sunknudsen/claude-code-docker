@@ -12,10 +12,16 @@ RUN apt-get update && \
 RUN addgroup --gid 1001 --system  claude && \
     adduser --home /home/claude --uid 1001 --system claude
 
-# Copy assets
-RUN mkdir --mode=755 /etc/claude
-COPY --chmod=644 assets/CLAUDE.md /etc/claude/CLAUDE.md
-COPY --chmod=644 assets/settings.json /etc/claude/settings.json
+# Copy defaults (copied to claude-data volume on first run, see docker-entrypoint.sh)
+RUN mkdir --mode=755 /usr/share/claude-code-docker
+COPY --chmod=644 assets/CLAUDE.md /usr/share/claude-code-docker/CLAUDE.md
+COPY --chmod=644 assets/settings.json /usr/share/claude-code-docker/settings.json
+
+# Copy managed settings (read in place from /etc/claude-code, unlike defaults above)
+RUN mkdir --mode=755 /etc/claude-code
+COPY --chmod=644 assets/managed-settings.json /etc/claude-code/managed-settings.json
+
+# Copy entrypoint
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
 
 USER claude
@@ -25,8 +31,9 @@ RUN curl --fail --location --proto '=https' --show-error --silent https://claude
 
 USER root
 
-RUN cp /home/claude/.claude.json /etc/claude/.claude.json && \
-    chmod 644 /etc/claude/.claude.json && \
+# Stage .claude.json created by installer as default
+RUN cp /home/claude/.claude.json /usr/share/claude-code-docker/.claude.json && \
+    chmod 644 /usr/share/claude-code-docker/.claude.json && \
     rm /home/claude/.claude.json
 
 USER claude
