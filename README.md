@@ -14,10 +14,14 @@ If you wish to support this project, please star [repo](https://github.com/sunkn
 
 > Heads-up: running `git` will trigger “Command Line Tools” install unless already installed.
 
+> Heads-up: replace `v1.0.0` with desired [release](https://github.com/sunknudsen/claude-code-docker/releases) tag.
+
 ```console
 $ git clone https://github.com/sunknudsen/claude-code-docker.git
 
 $ cd claude-code-docker
+
+$ git checkout v1.0.0
 ```
 
 ### Step 2: install [Homebrew](https://brew.sh/)
@@ -137,8 +141,12 @@ $ brew upgrade colima docker docker-buildx
 
 ### Step 2: upgrade repo
 
+> Heads-up: replace `v1.0.0` with desired [release](https://github.com/sunknudsen/claude-code-docker/releases) tag (use `utilities/run.sh --version` to show current version).
+
 ```console
-$ git pull
+$ git fetch
+
+$ git checkout v1.0.0
 ```
 
 ### Step 3: rebuild claude-code image

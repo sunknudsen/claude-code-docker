@@ -17,6 +17,9 @@ RUN mkdir --mode=755 /usr/share/claude-code-docker
 COPY --chmod=644 assets/CLAUDE.md /usr/share/claude-code-docker/CLAUDE.md
 COPY --chmod=644 assets/settings.json /usr/share/claude-code-docker/settings.json
 
+# Copy version (compared to repo version by utilities/run.sh to detect stale image)
+COPY --chmod=644 VERSION /usr/share/claude-code-docker/VERSION
+
 # Copy managed settings (read in place from /etc/claude-code, unlike defaults above)
 RUN mkdir --mode=755 /etc/claude-code
 COPY --chmod=644 assets/managed-settings.json /etc/claude-code/managed-settings.json

@@ -9,6 +9,8 @@ normal=$(tput sgr0)
 
 project_directory=$(cd "$(dirname "${0}")" && cd ../ && pwd)
 
+version=$(cat "${project_directory}/VERSION")
+
 colima_profile=claude-code
 
 show_help() {
@@ -36,6 +38,7 @@ Options:
                 notation (defaults to same port on both ends, can be
                 specified multiple times)
   -h, --help    Show this help message
+  -v, --version Show version
 
 Description:
   This script starts Claude Code by:
@@ -100,6 +103,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -h|--help)
       show_help
+      exit 0
+      ;;
+    -v|--version)
+      echo "claude-code-docker version ${version}"
       exit 0
       ;;
     -*)
@@ -262,6 +269,14 @@ trap cleanup EXIT
 env_file_args=()
 if [[ -f "${project_directory}/.env" ]]; then
   env_file_args=(--env-file "${project_directory}/.env")
+fi
+
+image_version=$(docker run --entrypoint cat --pull never --rm claude-code:latest /usr/share/claude-code-docker/VERSION 2> /dev/null || true)
+if [[ "${image_version}" != "${version}" ]]; then
+  echo "${bold}${red}Error: claude-code image version (${image_version:-unknown}) does not match repo version (${version})${normal}" >&2
+  echo >&2
+  echo "Rebuild claude-code image (see README)" >&2
+  exit 1
 fi
 
 image=claude-code:latest
