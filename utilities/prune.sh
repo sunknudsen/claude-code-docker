@@ -59,13 +59,12 @@ fi
 export DOCKER_HOST="unix://${HOME}/.colima/${colima_profile}/docker.sock"
 
 stop_colima=false
-if ! colima status --profile "${colima_profile}" > /dev/null 2>&1; then
-  colima start \
+if ! colima --profile "${colima_profile}" status > /dev/null 2>&1; then
+  colima --profile "${colima_profile}" start \
     --cpu 2 \
     --disk 20 \
     --memory 4 \
-    --mount none \
-    --profile "${colima_profile}"
+    --mount none
   stop_colima=true
 fi
 
@@ -73,8 +72,8 @@ docker image prune --force
 
 docker builder prune --all --force
 
-colima ssh --profile "${colima_profile}" -- sudo fstrim --all --verbose
+colima --profile "${colima_profile}" ssh -- sudo fstrim --all --verbose
 
 if [[ "${stop_colima}" == true ]]; then
-  colima stop --profile "${colima_profile}"
+  colima --profile "${colima_profile}" stop
 fi

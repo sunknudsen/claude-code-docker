@@ -35,20 +35,28 @@ Options:
                 Install package in ephemeral session image
                 (can be specified multiple times)
   --publish <port>[:<port>]
-                Publish container port to host using <host>:<container>
-                notation (defaults to same port on both ends, can be
-                specified multiple times)
+                Publish container port to host (bound to 127.0.0.1)
+                using <host>:<container> notation (defaults to same
+                port on both ends, can be specified multiple times)
   -h, --help    Show this help message
   -v, --version Show version
 
 Description:
   This script starts Claude Code by:
-  1. Starting Colima with bind mounts (if any) using claude-code
-     profile (or joining running Colima if paths are already mounted)
-  2. Building ephemeral session image (if --package is set)
-  3. Running Claude Code Docker container with bind mounts as volumes
-  4. Removing ephemeral session image when done (if --package is set)
-  5. Stopping Colima when done (unless --no-stop is set or another
+  1. Making sure firewall rules are found in colima.yaml
+  2. Starting Colima with bind mounts (if any) using claude-code
+     Colima profile (or joining running Colima if paths are already
+     mounted)
+  3. Making sure firewall rules are enforced by virtual machine
+  4. Making sure claude-code AppArmor profile is installed and loaded
+     by virtual machine and docker-default AppArmor profile loaded by
+     Docker is identical to apparmor/docker-default
+  5. Building ephemeral session image (if --package is set)
+  6. Running Claude Code Docker container with bind mounts as volumes
+     using claude-code AppArmor profile (.git and node_modules of
+     read-write bind mounts are mounted read-only)
+  7. Removing ephemeral session image when done (if --package is set)
+  8. Stopping Colima when done (unless --no-stop is set or another
      instance is running)
 EOF
 }
@@ -143,7 +151,18 @@ for mount_path in "${mount_paths[@]}"; do
     echo "${bold}${red}Error: ${mount_path} does not exist${normal}" >&2
     exit 1
   fi
+  # AppArmor rules protecting .git and node_modules do not apply to bind mounts whose name starts with dot (see
+  # apparmor/claude-code)
+  if [[ "$(basename "$(cd "${mount_path}" && pwd)")" == .* ]]; then
+    echo "${bold}${red}Error: ${mount_path} name starts with dot${normal}" >&2
+    exit 1
+  fi
   physical_mount_path=$(cd "${mount_path}" && pwd -P)
+  # AppArmor rules only see path in container, so bind mounts located in .git or node_modules would not be protected
+  if grep --extended-regexp --ignore-case --quiet '/(\.git|node_modules)(/|$)' <<< "${physical_mount_path}"; then
+    echo "${bold}${red}Error: ${mount_path} is located in .git or node_modules${normal}" >&2
+    exit 1
+  fi
   if [[ "${home_directory}" == "${physical_mount_path}" || "${home_directory}" == "${physical_mount_path%/}"/* ]]; then
     echo "${bold}${red}Error: ${mount_path} is home directory or one of its parents${normal}" >&2
     exit 1
@@ -208,9 +227,22 @@ docker_volume_args=()
 
 for index in "${!mount_paths[@]}"; do
   mount_path="${mount_paths[${index}]}"
+  mount_mode="${mount_modes[${index}]}"
   mount_name=$(basename "${mount_path}")
   colima_mount_args+=(--mount "${mount_path}:w")
-  docker_volume_args+=(--volume "${mount_path}:/home/claude/${mount_name}:${mount_modes[${index}]}")
+  docker_volume_args+=(--volume "${mount_path}:/home/claude/${mount_name}:${mount_mode}")
+  # Mount .git and node_modules found at root of bind mount read-only (AppArmor rules cover those created
+  # afterwards or nested in subdirectories) and refuse symlinks (AppArmor rules would not protect their targets)
+  if [[ "${mount_mode}" == rw ]]; then
+    for protected_name in .git node_modules; do
+      if [[ -L "${mount_path}/${protected_name}" ]]; then
+        echo "${bold}${red}Error: ${mount_path}/${protected_name} is symlink${normal}" >&2
+        exit 1
+      elif [[ -e "${mount_path}/${protected_name}" ]]; then
+        docker_volume_args+=(--volume "${mount_path}/${protected_name}:/home/claude/${mount_name}/${protected_name}:ro")
+      fi
+    done
+  fi
 done
 
 if [[ ${#colima_mount_args[@]} -eq 0 ]]; then
@@ -218,7 +250,7 @@ if [[ ${#colima_mount_args[@]} -eq 0 ]]; then
 fi
 
 for publish_port in "${publish_ports[@]}"; do
-  docker_publish_args+=(--publish "${publish_port}")
+  docker_publish_args+=(--publish "127.0.0.1:${publish_port}")
 done
 
 minimum_colima_version=0.10.0
@@ -230,11 +262,55 @@ fi
 
 export DOCKER_HOST="unix://${HOME}/.colima/${colima_profile}/docker.sock"
 
-mount_covered() {
-  colima ssh --profile "${colima_profile}" -- findmnt --noheadings --target "$(printf "%q" "${1}")" --types virtiofs > /dev/null 2>&1
+colima_config="${HOME}/.colima/${colima_profile}/colima.yaml"
+firewall_chain=CLAUDE_CODE
+firewall_counter="counter packets [0-9]+ bytes [0-9]+"
+
+if [[ ! -f "${colima_config}" ]]; then
+  echo "${bold}${red}Error: cannot find ${colima_config} (see colima.yaml.sample)${normal}" >&2
+  exit 1
+fi
+
+firewall_ranges="10\.0\.0\.0/8, 100\.64\.0\.0/10, 169\.254\.0\.0/16, 172\.16\.0\.0/12, 192\.168\.0\.0/16"
+
+firewall_config_rules=(
+  "nft insert rule ip filter DOCKER-USER iifname docker0 jump ${firewall_chain}"
+  "nft add rule ip filter ${firewall_chain} ip daddr \{ ${firewall_ranges} \} counter drop"
+  "nft insert rule ip6 filter DOCKER-USER jump ${firewall_chain}"
+  "nft add rule ip6 filter ${firewall_chain} counter drop"
+)
+
+for firewall_config_rule in "${firewall_config_rules[@]}"; do
+  if ! grep --extended-regexp --quiet "^[[:space:]]+${firewall_config_rule}$" "${colima_config}"; then
+    echo "${bold}${red}Error: cannot find firewall rules in ${colima_config} (see colima.yaml.sample)${normal}" >&2
+    exit 1
+  fi
+done
+
+# Print rules of given chain from nft list table output
+chain_rules() {
+  awk -v chain="${1}" '$1 == "chain" && $2 == chain { found = 1; next } found && $1 == "}" { exit } found { print }'
 }
 
-if colima status --profile "${colima_profile}" > /dev/null 2>&1; then
+firewall_enforced() {
+  local ipv4 ipv4_chain ipv4_docker_user ipv6 ipv6_chain ipv6_docker_user
+  ipv4=$(colima --profile "${colima_profile}" ssh -- sudo nft list table ip filter 2> /dev/null || true)
+  ipv6=$(colima --profile "${colima_profile}" ssh -- sudo nft list table ip6 filter 2> /dev/null || true)
+  ipv4_chain=$(chain_rules "${firewall_chain}" <<< "${ipv4}")
+  ipv4_docker_user=$(chain_rules DOCKER-USER <<< "${ipv4}")
+  ipv6_chain=$(chain_rules "${firewall_chain}" <<< "${ipv6}")
+  ipv6_docker_user=$(chain_rules DOCKER-USER <<< "${ipv6}")
+  grep --extended-regexp --quiet "^[[:space:]]*iifname \"?docker0\"? jump ${firewall_chain}$" <<< "${ipv4_docker_user}" &&
+    grep --extended-regexp --quiet "^[[:space:]]*ip daddr \{ ${firewall_ranges} \} ${firewall_counter} drop$" <<< "${ipv4_chain}" &&
+    grep --extended-regexp --quiet "^[[:space:]]*jump ${firewall_chain}$" <<< "${ipv6_docker_user}" &&
+    grep --extended-regexp --quiet "^[[:space:]]*${firewall_counter} drop$" <<< "${ipv6_chain}"
+}
+
+mount_covered() {
+  colima --profile "${colima_profile}" ssh -- findmnt --noheadings --target "$(printf "%q" "${1}")" --types virtiofs > /dev/null 2>&1
+}
+
+if colima --profile "${colima_profile}" status > /dev/null 2>&1; then
   missing_mount_paths=""
   for mount_path in "${mount_paths[@]}"; do
     if ! mount_covered "${mount_path}"; then
@@ -251,12 +327,11 @@ if colima status --profile "${colima_profile}" > /dev/null 2>&1; then
     exit 1
   fi
 else
-  colima start \
+  colima --profile "${colima_profile}" start \
     --cpu 2 \
     --disk 20 \
     --memory 4 \
-    "${colima_mount_args[@]}" \
-    --profile "${colima_profile}"
+    "${colima_mount_args[@]}"
 fi
 
 cleanup() {
@@ -267,11 +342,69 @@ cleanup() {
     if [[ -n "$(docker ps --filter label=claude-code-docker --quiet 2> /dev/null)" ]]; then
       echo "Colima left running (used by another Claude Code instance)"
     else
-      colima stop --profile "${colima_profile}"
+      colima --profile "${colima_profile}" stop
     fi
   fi
 }
 trap cleanup EXIT
+
+if ! firewall_enforced; then
+  echo "${bold}${red}Error: firewall rules are not enforced by virtual machine${normal}" >&2
+  echo >&2
+  echo "Exit other Claude Code instances and stop Colima using colima --profile ${colima_profile} stop so firewall rules are provisioned on next start" >&2
+  exit 1
+fi
+
+apparmor_directory="${project_directory}/apparmor"
+apparmor_profile=claude-code
+
+# Make sure apparmor/claude-code is apparmor/docker-default renamed and extended using deny rules (so profile
+# cannot be weaker than docker-default profile): every line of diff has to be hunk header of added lines, deny
+# rule, comment or empty line (both counts differ when grep fails or when nothing was added)
+apparmor_expected_changes='^([0-9]+a[0-9,]+|> (  deny [^[:space:]]+ wl,|  # [A-Z].*)?)$'
+apparmor_changes=$(diff <(sed "s/\"docker-default/\"${apparmor_profile}/g" "${apparmor_directory}/docker-default") "${apparmor_directory}/${apparmor_profile}" || true)
+if [[ "$(grep --count --extended-regexp "${apparmor_expected_changes}" <<< "${apparmor_changes}" || true)" != "$(grep --count "" <<< "${apparmor_changes}" || true)" ]]; then
+  echo "${bold}${red}Error: apparmor/${apparmor_profile} is not apparmor/docker-default extended using deny rules${normal}" >&2
+  exit 1
+fi
+
+# Make sure files installed in virtual machine are identical to apparmor/docker-default and apparmor/claude-code
+apparmor_hashes=$(shasum --algorithm 256 "${apparmor_directory}/docker-default" "${apparmor_directory}/${apparmor_profile}" | cut -d " " -f 1)
+apparmor_installed_hashes=$(colima --profile "${colima_profile}" ssh -- sha256sum /etc/claude-code-docker/docker-default "/etc/apparmor.d/${apparmor_profile}" 2> /dev/null | cut -d " " -f 1 | tr -d "\r" || true)
+if [[ "${apparmor_hashes}" != "${apparmor_installed_hashes}" ]]; then
+  echo "${bold}${red}Error: AppArmor profile installed in virtual machine differs from apparmor/${apparmor_profile}${normal}" >&2
+  echo >&2
+  echo "Install AppArmor profile using setup section of README (Colima left running)" >&2
+  stop_colima=false
+  exit 1
+fi
+
+# Make sure profile is loaded and identical to installed profile and that docker-default profile loaded by Docker
+# is identical to apparmor/docker-default
+apparmor_output=$(colima --profile "${colima_profile}" ssh -- sudo sh -s < "${apparmor_directory}/check.sh" 2>&1 || true)
+apparmor_result=$(tail -n 1 <<< "${apparmor_output}" | tr -d "\r")
+if [[ "${apparmor_result}" == missing ]]; then
+  echo "${bold}${red}Error: AppArmor profile is not loaded by virtual machine${normal}" >&2
+  echo >&2
+  echo "Install AppArmor profile using setup section of README (Colima left running)" >&2
+  stop_colima=false
+  exit 1
+elif [[ "${apparmor_result}" == outdated ]]; then
+  echo "${bold}${red}Error: AppArmor profile loaded by virtual machine differs from installed profile${normal}" >&2
+  echo >&2
+  echo "Exit other Claude Code instances and stop Colima using colima --profile ${colima_profile} stop so installed profile is loaded on next start" >&2
+  exit 1
+elif [[ "${apparmor_result}" == different ]]; then
+  echo "${bold}${red}Error: docker-default AppArmor profile loaded by Docker differs from apparmor/docker-default${normal}" >&2
+  echo >&2
+  echo "Exit other Claude Code instances and stop Colima using colima --profile ${colima_profile} stop (virtual machine packages may have been updated since it started), and update Docker and upgrade claude-code-docker using upgrade section of README if error persists (Docker is likely older or newer than apparmor/docker-default)" >&2
+  exit 1
+elif [[ "${apparmor_result}" != loaded ]]; then
+  echo "${bold}${red}Error: cannot check AppArmor profile${normal}" >&2
+  echo >&2
+  echo "${apparmor_output}" >&2
+  exit 1
+fi
 
 env_file_args=()
 if [[ -f "${project_directory}/.env" ]]; then
@@ -308,6 +441,7 @@ docker run \
   --label claude-code-docker \
   "${docker_publish_args[@]}" \
   --rm \
+  --security-opt "apparmor=${apparmor_profile}" \
   --security-opt no-new-privileges:true \
   --tty \
   --volume claude-data:/home/claude/.claude \
