@@ -68,6 +68,6 @@ profile "claude-code" flags=(attach_disconnected,mediate_deleted) {
   ptrace (trace,tracedby,read,readby) peer="claude-code//&unconfined",
 
   # Deny creating or changing anything named .git or node_modules (at any depth and in any spelling macOS treats as identical)
-  deny /home/claude/[^.]*/{,**/}.[gG][iI][tT]{,/,/**} wl,
-  deny /home/claude/[^.]*/{,**/}[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE]{[sS],ſ}{,/,/**} wl,
+  deny /home/*/[^.]*/{,**/}.[gG][iI][tT]{,/,/**} wl,
+  deny /home/*/[^.]*/{,**/}[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE]{[sS],ſ}{,/,/**} wl,
 }

@@ -9,7 +9,7 @@ RUN apt-get update && \
     rm --force --recursive /var/lib/apt/lists/*
 
 # Create non-root user
-RUN addgroup --gid 1001 --system  claude && \
+RUN addgroup --gid 1001 --system claude && \
     adduser --home /home/claude --uid 1001 --system claude
 
 # Copy defaults (copied to claude-data volume on first run, see docker-entrypoint.sh)
@@ -43,6 +43,9 @@ USER claude
 
 # Set path
 ENV PATH="/home/claude/.local/bin:${PATH}"
+
+# Disable auto-updates (container is ephemeral, rebuild image to upgrade)
+ENV DISABLE_AUTOUPDATER=1
 
 # Set workdir
 WORKDIR /home/claude

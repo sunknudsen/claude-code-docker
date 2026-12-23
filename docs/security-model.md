@@ -22,7 +22,7 @@ Protecting mounted projects from Claude Code is not a goal: anything mounted rea
 | --- | --- |
 | Colima VM (dedicated `claude-code` profile) | Container shares Linux kernel with VM, not with macOS. Only directories passed to `utilities/run.sh` are shared with VM (`--mount none` disables Colima default which mounts home directory as writable). |
 | Container | Runs as non-root user (UID 1001) with all capabilities dropped (`--cap-drop ALL`) and privilege escalation disabled (`--security-opt no-new-privileges:true`). Docker socket is not mounted. |
-| Bind mounts | Each directory is mounted at `/home/claude/<basename>`, read-write by default or read-only using `:ro`. |
+| Bind mounts | Each directory is mounted at `/home/claude/<basename>` (`/home/<name>/<basename>` for reviewers), read-write by default or read-only using `:ro` (read-only by default or read-write using `:rw` for reviewers). |
 | `claude-data` volume | Holds Claude Code data (credentials, settings, instructions, history) and persists across runs. |
 
 ### Two escapes to reach host
@@ -53,6 +53,7 @@ Docker:
 - Container is ephemeral (`--rm`): anything written outside bind mounts and `claude-data` volume is discarded when exiting container
 - Docker socket is not mounted
 - Ports are only published when `--publish` is set and are bound to `127.0.0.1`
+- Communication between containers is disabled (`icc: false`)
 - Session packages (`--package`) are installed in ephemeral session image (package names are validated) which is removed when exiting container, so base image is never modified at runtime
 - npm lifecycle scripts are ignored by default when image is built with Node.js (`NPM_CONFIG_IGNORE_SCRIPTS=true`)
 
@@ -176,12 +177,14 @@ Firewall rules (nftables, provisioned by Colima using `provision` in `colima.yam
 
 Rules live in VM, outside container, which runs without capabilities and cannot alter them. `utilities/run.sh` checks that rules are found in `colima.yaml` before starting (or joining) Colima and that rules are enforced by VM afterwards and refuses to run otherwise.
 
+Traffic between containers is not forwarded by VM, so rules do not apply to it. Docker blocks it instead (`icc: false` in `docker` section of `colima.yaml`), which keeps container from reaching services listening in other containers (for example Claude Code instance and reviewer running at same time) and which `utilities/run.sh` checks the same way.
+
 Limits:
 
 - **Internet access**: Internet access is not restricted (see [known residual risks](#known-residual-risks))
 - **Services on VM**: rules apply to traffic forwarded by VM, so services listening on VM itself are not covered
 - **Resolver address**: address is set by Colima, so name resolution fails in container if it changes (compare with `nameserver` in `/etc/resolv.conf` of VM)
-- **Other Docker networks**: IPv4 rules match default Docker bridge (`docker0`), so IPv4 traffic of containers attached to other networks is not covered
+- **Other Docker networks**: IPv4 rules and `icc: false` apply to default Docker bridge (`docker0`), so IPv4 traffic of containers attached to other networks is not covered
 - **Other address ranges**: host or local network using addresses outside listed ranges (for example public addresses) is not covered
 - **Check**: check matches IPv4 and IPv6 jump and drop rules, not full rule set (rules added before drop rule are not checked)
 - **Changes to `colima.yaml`**: rules are provisioned when VM starts, so changes made while Colima is running apply on next start
@@ -212,6 +215,25 @@ Managed settings (`assets/managed-settings.json`, copied to `/etc/claude-code` a
 
 Permission prompts are enforced by Claude Code, not by container: they reduce risk of unwanted actions but are not security boundary.
 
+### Reviewers
+
+Codex and OpenCode can be run as reviewers using `utilities/run.sh --reviewer <name>` (`reviewers/codex` and `reviewers/opencode`, see extras section of [README](../README.md)), each in its own disposable container.
+
+- Reviewers run in same VM as Claude Code and go through same checks, so safeguards enforced outside agent (bind mount checks, read-only mounts, AppArmor profile, firewall and container restrictions) apply to them
+- Each reviewer has its own image and user (Claude Code is not installed) and bind mounts are mounted at `/home/<name>/<basename>` (AppArmor rules apply to every home directory)
+- `claude-data` volume is not mounted and `reviewers/<name>/.env` is passed in place of `.env`, so reviewers cannot read Claude Code data or variables and Claude Code cannot read variables of reviewers
+- Bind mounts default to read-only (`:rw` mounts them read-write)
+- No volume is mounted, so nothing reviewers store persists when exiting container (sign-ins, history, sessions and saved approvals are discarded)
+- `reviewers/codex/AGENTS.md` and `reviewers/opencode/AGENTS.md` carry same instructions as `assets/CLAUDE.md` and tell reviewers to give review in conversation, or to write context worth keeping to markdown files in project when mounted read-write
+
+Limits:
+
+- **Permissions**: managed settings only apply to Claude Code and no permission rules are set for reviewers, so reviewers use their default permissions and may run commands (which have Internet access) or change read-write bind mounts without asking (rules added to `reviewers/opencode/opencode.json` can be overridden by config found in bind mounts)
+- **Codex sandbox**: Codex sandbox (bubblewrap) is disabled (`sandbox_mode = "danger-full-access"` in `reviewers/codex/config.toml`) given it requires user namespaces and mounts which container denies, so container is the sandbox
+- **Cross-agent prompt injection**: compromised agent with access to read-write bind mount may coerce other agents into misbehaving by planting instructions or config files in it
+- **Shared VM**: reviewers and Claude Code instances share VM, so what first escape gives attacker (see [two escapes to reach host](#two-escapes-to-reach-host)) applies across them
+- **Shared projects**: reviewer mounted read-write can overwrite changes made by Claude Code instance running on same project (and vice versa)
+
 ### Stale image detection
 
 `utilities/run.sh` refuses to run image whose version does not match repo version, so safeguards that depend on image (managed settings) are not silently outdated. Instructions and settings are copied to `claude-data` volume on first run only, so rebuilding image does not update them on existing installs.
@@ -226,11 +248,11 @@ Listed from what compromised container can do by design to what requires vulnera
 
 - **Internet access is not restricted**: container has outbound Internet access, so anything readable in container (mounted projects, `claude-data` volume, variables from `.env` passed using `--env-file`) can be exfiltrated. Consider using application-layer firewall such as [Little Snitch](https://www.obdev.at/products/littlesnitch/) on host to monitor outbound connections made by Colima (firewall sees traffic of VM as whole instead of individual containers and cannot prevent exfiltration through allowed destinations)
 - **Working tree is trusted by host tools**: container can write files that execute when used on host (source code, package scripts, Makefiles, `.gitattributes`, `.gitmodules`, editor tasks and settings, `.envrc`, etc…), including by editor extensions that load config or plugins from project. Review changes before running anything on host, keeping in mind that changes to files ignored by git (other than `node_modules`, which cannot be changed) do not show in `git diff` or `git status`
-- **Mounting this repo**: when claude-code-docker itself is mounted, container can modify `utilities/run.sh`, `Dockerfile` and `assets`, which run on host or define next image, review diff before running or rebuilding
+- **Mounting this repo**: when claude-code-docker itself is mounted, container can modify `utilities/run.sh`, `Dockerfile`, `assets` and `reviewers`, which run on host or define next image, review diff before running or rebuilding
 - **`claude-data` volume persists and is shared**: compromised session can tamper with settings, instructions and other data used by later sessions and by other running instances
 - **Published ports**: `--publish` exposes container port to host (bound to `127.0.0.1` so port is not exposed to local network), only publish what is needed
 - **Existing `.git` is trusted as found**: safeguard does not inspect config or hooks already present in `.git` when container starts (for example when project was used without safeguard), inspect `.git/config` and `.git/hooks` on host when in doubt
-- **Supply chain**: image build trusts Debian packages, Claude Code installer and Node.js release, while session packages run as root when building session image
+- **Supply chain**: image build trusts Debian packages, Claude Code installer, Node.js release and installers of reviewers (Codex and OpenCode), while session packages run as root when building session image
 - **Read-only is enforced by container, not VM**: directories are shared with VM as writable, including those mounted `:ro`, `.git` and `node_modules`, so VM or container runtime escape defeats read-only mounts
 - **Running instances share VM**: directories mounted for one instance are visible to VM used by all instances (containers only see their own bind mounts)
 - **VM and container escapes**: kernel, Docker, Lima, Colima and Apple Virtualization framework vulnerabilities are out of scope, keep macOS, dependencies and VM upgraded (see upgrade section of [README](../README.md))

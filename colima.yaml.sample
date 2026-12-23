@@ -133,6 +133,7 @@ forwardAgent: false
 # Colima default behaviour: buildkit enabled
 # Default: {}
 docker:
+  icc: false
   builder:
     gc:
       enabled: true

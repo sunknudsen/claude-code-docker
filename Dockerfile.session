@@ -1,4 +1,6 @@
-FROM claude-code:latest
+ARG image=claude-code:latest
+
+FROM ${image}
 
 USER root
 
@@ -9,4 +11,5 @@ RUN apt-get update && \
     apt-get clean && \
     rm --force --recursive /var/lib/apt/lists/*
 
-USER claude
+ARG user=claude
+USER ${user}
