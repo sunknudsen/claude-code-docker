@@ -14,14 +14,14 @@ See [security model](docs/security-model.md) for boundaries, safeguards and know
 
 > Heads-up: running `git` will trigger “Command Line Tools” install unless already installed.
 
-> Heads-up: replace `v2.0.0` with desired [release](https://github.com/sunknudsen/claude-code-docker/releases) tag.
+> Heads-up: replace `v2.1.0` with desired [release](https://github.com/sunknudsen/claude-code-docker/releases) tag.
 
 ```console
 $ git clone https://github.com/sunknudsen/claude-code-docker.git
 
 $ cd claude-code-docker
 
-$ git checkout v2.0.0
+$ git checkout v2.1.0
 ```
 
 ### Step 2: install [Homebrew](https://brew.sh/)
@@ -206,12 +206,12 @@ $ brew upgrade colima docker docker-buildx lima
 
 ### Step 3: upgrade repo
 
-> Heads-up: replace `v2.0.0` with desired [release](https://github.com/sunknudsen/claude-code-docker/releases) tag (use `utilities/run.sh --version` to show current version).
+> Heads-up: replace `v2.1.0` with desired [release](https://github.com/sunknudsen/claude-code-docker/releases) tag (use `utilities/run.sh --version` to show current version).
 
 ```console
 $ git fetch
 
-$ git checkout v2.0.0
+$ git checkout v2.1.0
 ```
 
 ### Step 4: update Colima config
