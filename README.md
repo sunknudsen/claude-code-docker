@@ -154,7 +154,7 @@ Project is shared with container using bind mount and following safeguards apply
 
 > Heads-up: replace `$HOME/Code/project` with absolute path to project (more than one path can be specified, append `:ro` to mount path read-only, defaults to `:rw`).
 
-> Heads-up: use `--publish <port>[:<port>]` to publish container port to host (bound to `127.0.0.1`) and `--no-stop` to keep Colima running when exiting container.
+> Heads-up: use `--publish <port>[:<port>]` to publish container port to host (bound to `127.0.0.1`).
 
 > Heads-up: use `--reviewer <name>` to run Codex or OpenCode as reviewer instead of Claude Code (see [review using Codex or OpenCode](#review-using-codex-or-opencode)).
 

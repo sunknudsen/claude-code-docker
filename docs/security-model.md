@@ -45,7 +45,7 @@ Colima:
 - Directories cannot be added to running VM: `utilities/run.sh` refuses to start instead of restarting VM used by other instances
 - Firewall rules provisioned in VM drop container traffic to host and local network (see [firewall](#firewall-blocks-host-and-local-network))
 - Security updates are installed in VM in background and Docker is updated using `colima update` (see [virtual machine updates](#virtual-machine-updates))
-- VM is stopped when exiting container (unless `--no-stop` is set or another instance is running)
+- VM is stopped when exiting container or when `utilities/run.sh` fails after starting it (unless another instance is running)
 
 Docker:
 

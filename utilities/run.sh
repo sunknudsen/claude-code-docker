@@ -31,7 +31,6 @@ Options:
                 Bypass safeguard for .env files matching path (file
                 or directory) or glob pattern (can be specified
                 multiple times)
-  --no-stop     Do not stop Colima when exiting container
   --package <package>
                 Install package in ephemeral session image
                 (can be specified multiple times)
@@ -62,8 +61,7 @@ Description:
      using claude-code AppArmor profile (.git and node_modules of
      read-write bind mounts are mounted read-only)
   7. Removing ephemeral session image when done (if --package is set)
-  8. Stopping Colima when done (unless --no-stop is set or another
-     instance is running)
+  8. Stopping Colima when done (unless another instance is running)
 
   When --reviewer is set, reviewer container is run instead (same
   checks apply, bind mounts default to read-only and nothing stored
@@ -77,7 +75,6 @@ mount_paths=()
 packages=()
 publish_ports=()
 reviewer=""
-stop_colima=true
 
 while [[ $# -gt 0 ]]; do
   case "${1}" in
@@ -88,10 +85,6 @@ while [[ $# -gt 0 ]]; do
       fi
       allow_env_values+=("${2}")
       shift 2
-      ;;
-    --no-stop)
-      stop_colima=false
-      shift
       ;;
     --package)
       if [[ -z "${2:-}" ]]; then
@@ -408,12 +401,10 @@ cleanup() {
   if [[ -n "${session_image:-}" ]]; then
     docker image rm --force "${session_image}" > /dev/null 2>&1 || true
   fi
-  if [[ "${stop_colima}" == true ]]; then
-    if [[ -n "$(docker ps --filter label=claude-code-docker --quiet 2> /dev/null)" ]]; then
-      echo "Colima left running (used by another instance)"
-    else
-      colima --profile "${colima_profile}" stop
-    fi
+  if [[ -n "$(docker ps --filter label=claude-code-docker --quiet 2> /dev/null)" ]]; then
+    echo "Colima left running (used by another instance)"
+  else
+    colima --profile "${colima_profile}" stop
   fi
 }
 trap cleanup EXIT
@@ -453,8 +444,7 @@ apparmor_installed_hashes=$(colima --profile "${colima_profile}" ssh -- sha256su
 if [[ "${apparmor_hashes}" != "${apparmor_installed_hashes}" ]]; then
   echo "${bold}${red}Error: AppArmor profile installed in virtual machine differs from apparmor/${apparmor_profile}${normal}" >&2
   echo >&2
-  echo "Install AppArmor profile using setup section of README (Colima left running)" >&2
-  stop_colima=false
+  echo "Start Colima and install AppArmor profile using setup section of README" >&2
   exit 1
 fi
 
@@ -465,8 +455,7 @@ apparmor_result=$(tail -n 1 <<< "${apparmor_output}" | tr -d "\r")
 if [[ "${apparmor_result}" == missing ]]; then
   echo "${bold}${red}Error: AppArmor profile is not loaded by virtual machine${normal}" >&2
   echo >&2
-  echo "Install AppArmor profile using setup section of README (Colima left running)" >&2
-  stop_colima=false
+  echo "Start Colima and install AppArmor profile using setup section of README" >&2
   exit 1
 elif [[ "${apparmor_result}" == outdated ]]; then
   echo "${bold}${red}Error: AppArmor profile loaded by virtual machine differs from installed profile${normal}" >&2
@@ -495,8 +484,7 @@ image_version=$(docker run --entrypoint cat --pull never --rm "${image_name}:lat
 if [[ "${image_version}" != "${version}" ]]; then
   echo "${bold}${red}Error: ${image_name} image version (${image_version:-unknown}) does not match repo version (${version})${normal}" >&2
   echo >&2
-  echo "Rebuild image using upgrade section of README (Colima left running)" >&2
-  stop_colima=false
+  echo "Start Colima and rebuild image using upgrade section of README" >&2
   exit 1
 fi
 
