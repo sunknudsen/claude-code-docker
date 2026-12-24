@@ -240,6 +240,9 @@ for allow_env_value in "${allow_env_values[@]}"; do
 done
 
 # Make sure bind mounts do not contain .env files (which may contain secrets)
+# find does not descend into starting point that is symlink unless -H is used, so without it, bind mount given as
+# symlink to directory would pass check without being scanned
+# Names are matched regardless of case given .ENV is opened as .env on case-insensitive file systems
 for mount_path in "${mount_paths[@]}"; do
   env_files=""
   while IFS= read -r env_file; do
@@ -249,7 +252,7 @@ for mount_path in "${mount_paths[@]}"; do
     if ! env_file_allowed "${env_file}"; then
       env_files+="${env_file}"$'\n'
     fi
-  done < <(find "${mount_path}" -type f \( -name ".env" -o -name ".env.*" \) ! -name ".env.sample" ! -name ".env.example" | sort)
+  done < <(find -H "${mount_path}" -type f \( -iname ".env" -o -iname ".env.*" \) ! -iname ".env.sample" ! -iname ".env.example" | sort)
   env_files="${env_files%$'\n'}"
   if [[ -n "${env_files}" ]]; then
     echo "${bold}${red}Error: following .env files in ${mount_path} may contain secrets${normal}" >&2

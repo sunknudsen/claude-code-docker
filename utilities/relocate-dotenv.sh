@@ -120,7 +120,7 @@ for project_path in "${project_paths[@]}"; do
       echo "Relocated ${env_file} to ${destination}"
     fi
     moved=true
-  done < <(find "${project_path}" -type f \( -name ".env" -o -name ".env.*" \) ! -name ".env.sample" ! -name ".env.example" | sort)
+  done < <(find -H "${project_path}" -type f \( -iname ".env" -o -iname ".env.*" \) ! -iname ".env.sample" ! -iname ".env.example" | sort)
   if [[ "${moved}" == false ]]; then
     echo "No .env files found in ${project_path}"
   fi
