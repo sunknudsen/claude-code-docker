@@ -14,7 +14,7 @@ Usage: relocate-dotenv.sh [options] <project> [<project>...]
 Move .env files to \$HOME/.envs and replace files with symlinks.
 
 Arguments:
-  <project>     Absolute path to project (can be specified multiple times)
+  <project>     Path to project (can be specified multiple times)
 
 Options:
   --allow-env <path|pattern>

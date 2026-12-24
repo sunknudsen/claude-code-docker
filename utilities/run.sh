@@ -20,11 +20,11 @@ Usage: run.sh [options] [<mount>[:ro|:rw]...]
 Run Claude Code using Colima and Docker.
 
 Arguments:
-  <mount>       Absolute path to directory to mount as volume, append
-                :ro to mount read-only or :rw to mount read-write
-                (defaults to :rw, or :ro when --reviewer is set)
-                (can be specified multiple times, omit to run without
-                bind mounts)
+  <mount>       Path to directory to mount as volume, append :ro to
+                mount read-only or :rw to mount read-write (defaults
+                to :rw, or :ro when --reviewer is set) (can be
+                specified multiple times, omit to run without bind
+                mounts)
 
 Options:
   --allow-env <path|pattern>
@@ -200,7 +200,8 @@ for mount_path in "${mount_paths[@]}"; do
   fi
   physical_mount_path=$(cd "${mount_path}" && pwd -P)
   # AppArmor rules only see path in container, so bind mounts located in .git or node_modules would not be protected
-  if grep --extended-regexp --ignore-case --quiet '/(\.git|node_modules)(/|$)' <<< "${physical_mount_path}"; then
+  # (node_moduleſ is spelling macOS file system treats as identical to node_modules, see apparmor/claude-code)
+  if grep --extended-regexp --ignore-case --quiet '/(\.git|node_modules|node_moduleſ)(/|$)' <<< "${physical_mount_path}"; then
     echo "${bold}${red}Error: ${mount_path} is located in .git or node_modules${normal}" >&2
     exit 1
   fi
