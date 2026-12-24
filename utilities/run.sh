@@ -374,6 +374,17 @@ mount_covered() {
   colima --profile "${colima_profile}" ssh -- findmnt --noheadings --target "$(printf "%q" "${1}")" --types virtiofs > /dev/null 2>&1
 }
 
+cleanup() {
+  if [[ -n "${session_image:-}" ]]; then
+    docker image rm --force "${session_image}" > /dev/null 2>&1 || true
+  fi
+  if [[ -n "$(docker ps --filter label=claude-code-docker --quiet 2> /dev/null)" ]]; then
+    echo "Colima left running (used by another instance)"
+  else
+    colima --profile "${colima_profile}" stop
+  fi
+}
+
 # Make sure bind mounts are shared with virtual machine when Colima is running (bind mounts cannot be added
 # until Colima is stopped)
 if colima --profile "${colima_profile}" status > /dev/null 2>&1; then
@@ -393,6 +404,8 @@ if colima --profile "${colima_profile}" status > /dev/null 2>&1; then
     exit 1
   fi
 else
+  # Stop Colima when start fails or is interrupted (bind mounts may already be shared with virtual machine)
+  trap cleanup EXIT
   colima --profile "${colima_profile}" start \
     --cpu 2 \
     --disk 20 \
@@ -401,16 +414,6 @@ else
     --save-config=false
 fi
 
-cleanup() {
-  if [[ -n "${session_image:-}" ]]; then
-    docker image rm --force "${session_image}" > /dev/null 2>&1 || true
-  fi
-  if [[ -n "$(docker ps --filter label=claude-code-docker --quiet 2> /dev/null)" ]]; then
-    echo "Colima left running (used by another instance)"
-  else
-    colima --profile "${colima_profile}" stop
-  fi
-}
 trap cleanup EXIT
 
 # Make sure firewall rules are enforced by virtual machine
