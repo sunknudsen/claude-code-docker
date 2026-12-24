@@ -117,7 +117,7 @@ $ colima --profile claude-code ssh -- sudo apparmor_parser --replace /etc/apparm
 
 Claude Code auto-updates are disabled (`DISABLE_AUTOUPDATER` in `Dockerfile`) since container is ephemeral, rebuild image to upgrade Claude Code (see [upgrade](#upgrade)).
 
-Managed settings (`assets/managed-settings.json`, copied to `/etc/claude-code` and not writable by container user) set `allowManagedPermissionRulesOnly` so permission rules saved using “Yes, and don’t ask again” (written to `.claude/settings.local.json` in project) are ignored and Claude Code always asks. Auto and bypass permissions modes are disabled.
+Managed settings (`assets/managed-settings.json`, copied to `/etc/claude-code` and not writable by container user) set `allowManagedHooksOnly` so hooks found in user or project settings (which could approve tool calls without asking) do not run and `allowManagedPermissionRulesOnly` so permission rules saved using “Yes, and don’t ask again” (written to `.claude/settings.local.json` in project) are ignored and Claude Code always asks. Sessions start in mode that asks (`permissions.defaultMode`) and auto and bypass permissions modes are disabled.
 
 When image includes [Node.js](https://nodejs.org/en), npm prefix is set to `~/.local` so `npm install --global` works as non-root user (globally installed packages do not persist when exiting container) and npm is configured to ignore lifecycle scripts (`NPM_CONFIG_IGNORE_SCRIPTS=true`) so `npm install` behaves like `npm install --ignore-scripts` (use `npm install --ignore-scripts=false` to run scripts when required).
 

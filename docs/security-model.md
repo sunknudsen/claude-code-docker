@@ -213,7 +213,9 @@ Limits:
 
 Managed settings (`assets/managed-settings.json`, copied to `/etc/claude-code` and not writable by container user):
 
+- Set `allowManagedHooksOnly` so hooks found in user or project settings (which could approve tool calls without asking) do not run
 - Set `allowManagedPermissionRulesOnly` so permission rules saved using “Yes, and don’t ask again” are ignored and Claude Code always asks
+- Set `permissions.defaultMode` to `default` so sessions start in mode that asks, whatever mode is saved in user or project settings (accept edits mode can still be selected during session)
 - Disable auto and bypass permissions modes
 
 Permission prompts are enforced by Claude Code, not by container: they reduce risk of unwanted actions but are not security boundary.
