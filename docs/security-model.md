@@ -67,6 +67,12 @@ Left at defaults (not hardened):
 
 ## Safeguards
 
+### Symlinks cannot be mounted
+
+`utilities/run.sh` refuses to mount path that differs from its physical path (path is symlink, is reached through symlink or uses different letter case) and shows physical path to use instead.
+
+Without safeguard, compromised container with access to directory could replace one of its subdirectories with symlink to any directory on host (for example `$HOME/Library/LaunchAgents`), which would be mounted read-write next time user mounts that subdirectory.
+
 ### Home directory and `$HOME/.envs` cannot be mounted
 
 `utilities/run.sh` refuses to mount home directory (or one of its parents) and `$HOME/.envs` (or one of its subdirectories), using physical paths so symlinks cannot be used to work around check.

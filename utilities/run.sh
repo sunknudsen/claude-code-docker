@@ -192,13 +192,23 @@ for mount_path in "${mount_paths[@]}"; do
     echo "${bold}${red}Error: ${mount_path} does not exist${normal}" >&2
     exit 1
   fi
+  # Path that differs from its physical path (path is symlink, is reached through symlink or uses different letter
+  # case) is refused given symlink planted by compromised session could otherwise have directory user did not name
+  # mounted
+  logical_mount_path=$(cd "${mount_path}" && pwd)
+  physical_mount_path=$(cd "${mount_path}" && pwd -P)
+  if [[ "${logical_mount_path}" != "${physical_mount_path}" ]]; then
+    echo "${bold}${red}Error: ${mount_path} resolves to ${physical_mount_path}${normal}" >&2
+    echo >&2
+    echo "Use ${physical_mount_path} to mount that directory (symlinks are not followed)" >&2
+    exit 1
+  fi
   # AppArmor rules protecting .git and node_modules do not apply to bind mounts whose name starts with dot (see
   # apparmor/claude-code)
-  if [[ "$(basename "$(cd "${mount_path}" && pwd)")" == .* ]]; then
+  if [[ "$(basename "${physical_mount_path}")" == .* ]]; then
     echo "${bold}${red}Error: ${mount_path} name starts with dot${normal}" >&2
     exit 1
   fi
-  physical_mount_path=$(cd "${mount_path}" && pwd -P)
   # AppArmor rules only see path in container, so bind mounts located in .git or node_modules would not be protected
   # (node_moduleſ is spelling macOS file system treats as identical to node_modules, see apparmor/claude-code)
   if grep --extended-regexp --ignore-case --quiet '/(\.git|node_modules|node_moduleſ)(/|$)' <<< "${physical_mount_path}"; then
@@ -214,7 +224,7 @@ for mount_path in "${mount_paths[@]}"; do
     echo "${bold}${red}Error: ${mount_path} is ${HOME}/.envs or one of its subdirectories${normal}" >&2
     exit 1
   fi
-  normalized_mount_paths+=("$(cd "${mount_path}" && pwd)")
+  normalized_mount_paths+=("${physical_mount_path}")
 done
 mount_paths=("${normalized_mount_paths[@]}")
 
@@ -237,8 +247,8 @@ for allow_env_value in "${allow_env_values[@]}"; do
 done
 
 # Make sure bind mounts do not contain .env files (which may contain secrets)
-# find does not descend into starting point that is symlink unless -H is used, so without it, bind mount given as
-# symlink to directory would pass check without being scanned
+# find does not descend into starting point that is symlink unless -H is used (bind mounts given as symlink are
+# refused above, -H makes sure check would not pass without scanning should that change)
 # Names are matched regardless of case given .ENV is opened as .env on case-insensitive file systems
 for mount_path in "${mount_paths[@]}"; do
   env_files=""
