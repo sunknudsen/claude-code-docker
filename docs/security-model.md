@@ -109,6 +109,7 @@ Limits:
 
 - **Bare repositories**: container can create directory that git treats as repository without `.git` (directory containing `HEAD`, `objects`, `refs` and `config`), which only matters when git runs in that directory on host, set `safe.bareRepository` to `explicit` in host git config to ignore these
 - **Files referenced by protected config**: when `.git/config` points to files in working tree (for example `core.hooksPath` set to `.husky/_` by husky, `include.path` or `core.attributesFile`), container can modify these files, which applies whenever git is used in project on host
+- **Symlinks in `.git`**: when `.git` contains symlink that points to working tree (for example `.git/hooks` linked to `.githooks`), container can modify its target, which applies whenever git is used in project on host
 - **Other file systems**: bind mounts located on file systems that treat other names as identical to `.git` (other than spellings above) are not covered
 
 ### `node_modules` cannot be created or changed
@@ -135,6 +136,7 @@ Limits:
 
 - **Other ignored files**: other files and directories ignored by git (for example build output, virtual environments or ignored config files) are not covered, so container can change them without changes showing in `git diff` or `git status`
 - **Tracked files**: changes that show in git still run on host when project is used there, so reviewing them remains necessary
+- **Symlinks to working tree**: when `node_modules` is symlink in subdirectory or contains symlinks that point to working tree (for example workspace packages), container can modify their targets, which host loads as dependencies
 - **Other file systems**: bind mounts located on file systems that treat other names as identical to `node_modules` (other than spellings above) are not covered
 
 ### AppArmor profile
