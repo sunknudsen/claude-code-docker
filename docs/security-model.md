@@ -209,7 +209,7 @@ Limits:
 - **Other updates**: updates that are not security updates (and Docker plugins such as buildx) are not installed
 - **Interrupted updates**: VM can be stopped while updates are being installed, in which case recovery relies on `unattended-upgrades` repairing interrupted installs on next run
 
-### Permission rules cannot be saved or bypassed
+### Sessions start with permission prompts enforced
 
 Managed settings (`assets/managed-settings.json`, copied to `/etc/claude-code` and not writable by container user):
 
@@ -219,6 +219,11 @@ Managed settings (`assets/managed-settings.json`, copied to `/etc/claude-code` a
 - Disable auto and bypass permissions modes
 
 Permission prompts are enforced by Claude Code, not by container: they reduce risk of unwanted actions but are not security boundary.
+
+Limits:
+
+- **Managed settings of organization**: Claude Code only applies managed settings of highest-ranked source, so when account belongs to organization that delivers its own managed settings (Team or Enterprise plans), managed settings of image are ignored
+- **Other settings**: settings that run commands without asking (for example MCP servers or `apiKeyHelper`) are not restricted (see [known residual risks](#known-residual-risks))
 
 ### Reviewers
 
@@ -255,7 +260,7 @@ Listed from what compromised container can do by design to what requires vulnera
 - **Working tree is trusted by host tools**: container can write files that execute when used on host (source code, package scripts, Makefiles, `.gitattributes`, `.gitmodules`, editor tasks and settings, `.envrc`, etc…), including by editor extensions that load config or plugins from project. Review changes before running anything on host, keeping in mind that changes to files ignored by git (other than `node_modules`, which cannot be changed) do not show in `git diff` or `git status`
 - **Terminal is shared with host**: container output is interpreted by terminal emulator running on host, so compromised container can use escape sequences supported by emulator, for example to write to clipboard (so that command is pasted in host shell), read clipboard (when emulator allows it), disguise links (text shows one URL while click opens another) or have emulator reply to queries (reply is typed in terminal as if entered by user). Reading clipboard should be refused by emulator (in iTerm2, set “Allow sending of clipboard contents?” to “Never” in Settings → General → Selection, given iTerm2 otherwise asks every time container requests clipboard). Writing to clipboard is what Claude Code relies on to copy text, so disabling it is left to sensitive use cases (in iTerm2, uncheck “Applications in terminal may access clipboard” in Settings → General → Selection, which Claude Code `/terminal-setup` enables), after which Claude Code `/copy` and copy on select no longer reach clipboard of host and text is copied using emulator instead (in iTerm2, hold Option while selecting text). Links and replies to queries cannot be disabled, so check what is clicked or pasted after session
 - **Mounting this repo**: when claude-code-docker itself is mounted, container can modify `utilities/run.sh`, `Dockerfile`, `assets` and `reviewers`, which run on host or define next image, review diff before running or rebuilding
-- **`claude-data` volume persists and is shared**: compromised session can tamper with settings, instructions and other data used by later sessions and by other running instances
+- **`claude-data` volume persists and is shared**: compromised session can tamper with settings, instructions and other data used by later sessions and by other running instances, including settings that make Claude Code run commands without asking when session starts (for example MCP servers or `apiKeyHelper`), so compromise of one session carries over to projects mounted in later sessions
 - **Published ports**: `--publish` exposes container port to host (bound to `127.0.0.1` so port is not exposed to local network), only publish what is needed
 - **Existing `.git` is trusted as found**: safeguard does not inspect config or hooks already present in `.git` when container starts (for example when project was used without safeguard), inspect `.git/config` and `.git/hooks` on host when in doubt
 - **Supply chain**: image build trusts Debian packages, Claude Code installer, Node.js release and installers of reviewers (Codex and OpenCode), while session packages run as root when building session image

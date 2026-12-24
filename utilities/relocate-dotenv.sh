@@ -18,8 +18,9 @@ Arguments:
 
 Options:
   --allow-env <path|pattern>
-                Skip .env files matching path (file or directory) or
-                glob pattern (can be specified multiple times)
+                Skip .env files matching absolute path (file or
+                directory) or glob pattern (can be specified multiple
+                times)
   --dry-run     Show which .env files would be relocated without
                 relocating them
   -h, --help    Show this help message

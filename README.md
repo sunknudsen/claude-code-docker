@@ -158,7 +158,7 @@ Project is shared with container using bind mount and following safeguards apply
 
 > Heads-up: use `--reviewer <name>` to run Codex or OpenCode as reviewer instead of Claude Code (see [review using Codex or OpenCode](#review-using-codex-or-opencode)).
 
-> Heads-up: use `--allow-env <path|pattern>` to bypass safeguard for .env files matching path (file or directory) or glob pattern (for example `--allow-env "$HOME/Code/project/.env.*"`, patterns must be quoted and can be specified multiple times and `--allow-env "*"` bypasses safeguard entirely).
+> Heads-up: use `--allow-env <path|pattern>` to bypass safeguard for .env files matching absolute path (file or directory) or glob pattern (for example `--allow-env "$HOME/Code/project/.env.*"`, patterns must be quoted and can be specified multiple times and `--allow-env "*"` bypasses safeguard entirely).
 
 > Heads-up: container has unrestricted outbound Internet access, consider using application-layer firewall such as [Little Snitch](https://www.obdev.at/products/littlesnitch/) to monitor outbound connections made by Colima.
 

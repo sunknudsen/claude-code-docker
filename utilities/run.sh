@@ -28,9 +28,9 @@ Arguments:
 
 Options:
   --allow-env <path|pattern>
-                Bypass safeguard for .env files matching path (file
-                or directory) or glob pattern (can be specified
-                multiple times)
+                Bypass safeguard for .env files matching absolute
+                path (file or directory) or glob pattern (can be
+                specified multiple times)
   --package <package>
                 Install package in ephemeral session image
                 (can be specified multiple times)
