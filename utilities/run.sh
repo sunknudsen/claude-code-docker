@@ -182,6 +182,9 @@ done
 
 home_directory=$(cd "${HOME}" && pwd -P)
 envs_directory="${home_directory}/.envs"
+if [[ -d "${envs_directory}" ]]; then
+  envs_directory=$(cd "${envs_directory}" && pwd -P)
+fi
 
 normalized_mount_paths=()
 for mount_path in "${mount_paths[@]}"; do
