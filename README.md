@@ -162,6 +162,8 @@ Project is shared with container using bind mount and following safeguards apply
 
 > Heads-up: container has unrestricted outbound Internet access, consider using application-layer firewall such as [Little Snitch](https://www.obdev.at/products/littlesnitch/) to monitor outbound connections made by Colima.
 
+> Heads-up: container can read and write clipboard of host using terminal emulator, in iTerm2 (Settings → General → Selection), set “Allow sending of clipboard contents?” to “Never” and, for sensitive use cases, uncheck “Applications in terminal may access clipboard” (see [security model](docs/security-model.md)).
+
 ```console
 $ utilities/run.sh $HOME/Code/project
 ```
