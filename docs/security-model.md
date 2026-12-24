@@ -40,6 +40,7 @@ Colima:
 - Dedicated `claude-code` profile so VM is not shared with other Docker workloads
 - VM runs using Apple Virtualization framework (`vmType: vz` in `colima.yaml.sample`) and directories are shared with VM using virtiofs (`mountType: virtiofs`)
 - `--mount none` unless directories are passed to `utilities/run.sh`, which requires (and checks for) Colima 0.10.0 or later
+- Directories passed to `utilities/run.sh` are not saved to `colima.yaml` (`--save-config=false`) and `utilities/run.sh` refuses to run unless `colima.yaml` disables bind mounts (`mounts: null`), so starting Colima without `--mount` shares nothing with VM
 - VM is limited to 2 CPUs, 4 GB of memory and 20 GB of disk
 - Directories cannot be added to running VM: `utilities/run.sh` refuses to start instead of restarting VM used by other instances
 - Firewall rules provisioned in VM drop container traffic to host and local network (see [firewall](#firewall-blocks-host-and-local-network))

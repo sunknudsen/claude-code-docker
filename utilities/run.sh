@@ -346,6 +346,14 @@ if ! grep --extended-regexp --quiet "^[[:space:]]+icc: false$" "${colima_config}
   exit 1
 fi
 
+# Make sure bind mounts are disabled in colima.yaml (null disables bind mounts while [] mounts home directory as
+# writable) so starting Colima without --mount shares nothing with virtual machine (Colima is started using
+# --save-config=false so bind mounts are not saved to colima.yaml)
+if ! grep --extended-regexp --quiet "^mounts: null$" "${colima_config}"; then
+  echo "${bold}${red}Error: cannot find mounts: null in ${colima_config} (see colima.yaml.sample)${normal}" >&2
+  exit 1
+fi
+
 # Print rules of given chain from nft list table output
 chain_rules() {
   awk -v chain="${1}" '$1 == "chain" && $2 == chain { found = 1; next } found && $1 == "}" { exit } found { print }'
@@ -392,7 +400,8 @@ else
     --cpu 2 \
     --disk 20 \
     --memory 4 \
-    "${colima_mount_args[@]}"
+    "${colima_mount_args[@]}" \
+    --save-config=false
 fi
 
 cleanup() {

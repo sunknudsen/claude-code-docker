@@ -66,9 +66,9 @@ $ cp .env.sample .env
 
 Firewall rules are enforced by virtual machine (container cannot alter them) and drop container traffic to host and local network (DNS excepted) and all IPv6 traffic, to keep container from reaching services listening on host or local network (Internet access is not restricted and safeguard has limits, see [security model](docs/security-model.md)).
 
-`--mount none` disables Colima default which mounts home directory as writable (requires Colima 0.10.0 or later), given bind mounts are configured by `utilities/run.sh`.
+`--mount none` disables Colima default which mounts home directory as writable (requires Colima 0.10.0 or later), given bind mounts are configured by `utilities/run.sh`, and `--save-config=false` keeps Colima from saving options to `colima.yaml` (which would otherwise list bind mounts of last session).
 
-> Heads-up: `utilities/run.sh` refuses to run Claude Code unless firewall rules are enforced by virtual machine and communication between containers is disabled by Docker.
+> Heads-up: `utilities/run.sh` refuses to run Claude Code unless firewall rules are enforced by virtual machine, communication between containers is disabled by Docker and bind mounts are disabled in `colima.yaml` (`mounts: null`).
 
 ```console
 $ mkdir -p $HOME/.colima/claude-code
@@ -79,7 +79,8 @@ $ colima --profile claude-code start \
   --cpu 2 \
   --disk 20 \
   --memory 4 \
-  --mount none
+  --mount none \
+  --save-config=false
 ```
 
 ### Step 8: update Docker
@@ -222,7 +223,8 @@ $ colima --profile claude-code start \
   --cpu 2 \
   --disk 20 \
   --memory 4 \
-  --mount none
+  --mount none \
+  --save-config=false
 ```
 
 ### Step 5: update Docker

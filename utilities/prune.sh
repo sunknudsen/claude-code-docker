@@ -64,7 +64,8 @@ if ! colima --profile "${colima_profile}" status > /dev/null 2>&1; then
     --cpu 2 \
     --disk 20 \
     --memory 4 \
-    --mount none
+    --mount none \
+    --save-config=false
   stop_colima=true
 fi
 
