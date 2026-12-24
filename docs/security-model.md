@@ -38,10 +38,10 @@ Neither escape is needed for what container can do by design (write to mounted d
 Colima:
 
 - Dedicated `claude-code` profile so VM is not shared with other Docker workloads
-- VM runs using Apple Virtualization framework (`vmType: vz` in `colima.yaml.sample`) and directories are shared with VM using virtiofs (`mountType: virtiofs`)
+- VM runs using Apple Virtualization framework (`vmType: vz` in `colima.yaml.sample`) and directories are shared with VM using virtiofs (`mountType: virtiofs`), which `utilities/run.sh` does not check (other than requiring virtiofs when joining running VM)
 - `--mount none` unless directories are passed to `utilities/run.sh`, which requires (and checks for) Colima 0.10.0 or later
 - Directories passed to `utilities/run.sh` are not saved to `colima.yaml` (`--save-config=false`) and `utilities/run.sh` refuses to run unless `colima.yaml` disables bind mounts (`mounts: null`), so starting Colima without `--mount` shares nothing with VM
-- VM is limited to 2 CPUs, 4 GB of memory and 20 GB of disk
+- VM is limited to 2 CPUs, 4 GB of memory and 20 GB of disk for container data (plus 20 GB root disk, `rootDisk` in `colima.yaml.sample`)
 - Directories cannot be added to running VM: `utilities/run.sh` refuses to start instead of restarting VM used by other instances
 - Firewall rules provisioned in VM drop container traffic to host and local network (see [firewall](#firewall-blocks-host-and-local-network))
 - Security updates are installed in VM in background and Docker is updated using `colima update` (see [virtual machine updates](#virtual-machine-updates))
@@ -225,7 +225,7 @@ Permission prompts are enforced by Claude Code, not by container: they reduce ri
 Codex and OpenCode can be run as reviewers using `utilities/run.sh --reviewer <name>` (`reviewers/codex` and `reviewers/opencode`, see extras section of [README](../README.md)), each in its own disposable container.
 
 - Reviewers run in same VM as Claude Code and go through same checks, so safeguards enforced outside agent (bind mount checks, read-only mounts, AppArmor profile, firewall and container restrictions) apply to them
-- Each reviewer has its own image and user (Claude Code is not installed) and bind mounts are mounted at `/home/<name>/<basename>` (AppArmor rules apply to every home directory)
+- Each reviewer has its own image and user name (Claude Code is not installed, users share UID 1001 with Claude Code, so separation comes from containers) and bind mounts are mounted at `/home/<name>/<basename>` (AppArmor rules apply to every home directory)
 - `claude-data` volume is not mounted and `reviewers/<name>/.env` is passed in place of `.env`, so reviewers cannot read Claude Code data or variables and Claude Code cannot read variables of reviewers
 - Bind mounts default to read-only (`:rw` mounts them read-write)
 - No volume is mounted, so nothing reviewers store persists when exiting container (sign-ins, history, sessions and saved approvals are discarded)
@@ -241,7 +241,7 @@ Limits:
 
 ### Stale image detection
 
-`utilities/run.sh` refuses to run image whose version does not match repo version, so safeguards that depend on image (managed settings) are not silently outdated. Instructions and settings are copied to `claude-data` volume on first run only, so rebuilding image does not update them on existing installs.
+`utilities/run.sh` refuses to run image whose version does not match repo version, so safeguards that depend on image (managed settings) are not silently outdated. Only version is compared, so image built from other changes to repo at same version is not detected (rebuild image after changing `Dockerfile` or `assets`). Instructions and settings are copied to `claude-data` volume on first run only, so rebuilding image does not update them on existing installs.
 
 ### Instructions
 
