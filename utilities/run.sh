@@ -51,8 +51,9 @@ Description:
   2. Starting Colima with bind mounts (if any) using claude-code
      Colima profile (or joining running Colima if paths are already
      mounted)
-  3. Making sure firewall rules are enforced by virtual machine and
-     inter-container communication is disabled by Docker
+  3. Making sure firewall rules are enforced by virtual machine,
+     inter-container communication is disabled by Docker and home
+     directory is not shared with virtual machine
   4. Making sure claude-code AppArmor profile is installed and loaded
      by virtual machine and docker-default AppArmor profile loaded by
      Docker is identical to apparmor/docker-default
@@ -441,6 +442,26 @@ if [[ "$(docker network inspect bridge --format '{{index .Options "com.docker.ne
   echo "Exit other instances and stop Colima using colima --profile ${colima_profile} stop so Docker config is applied on next start" >&2
   exit 1
 fi
+
+# Make sure home directory (or one of its parents) and ${HOME}/.envs (or one of its subdirectories) are not shared
+# with virtual machine (failsafe should Colima share them regardless of mounts: null or should running Colima not
+# have been started using this script), checked is printed last so check fails when virtual machine cannot be reached
+shared_paths=$(colima --profile "${colima_profile}" ssh -- sh -c "findmnt --list --noheadings --output TARGET --types 9p,fuse.sshfs,virtiofs; echo checked" 2> /dev/null | tr -d "\r" || true)
+if [[ "$(tail -n 1 <<< "${shared_paths}")" != checked ]]; then
+  echo "${bold}${red}Error: cannot list directories shared with virtual machine${normal}" >&2
+  exit 1
+fi
+while IFS= read -r shared_path; do
+  if [[ "${shared_path}" != /* ]]; then
+    continue
+  fi
+  if [[ "${home_directory}" == "${shared_path}" || "${home_directory}" == "${shared_path%/}"/* || "${shared_path}" == "${envs_directory}" || "${shared_path}" == "${envs_directory}"/* ]]; then
+    echo "${bold}${red}Error: ${shared_path} is shared with virtual machine${normal}" >&2
+    echo >&2
+    echo "Exit other instances and stop Colima using colima --profile ${colima_profile} stop so only given bind mounts are shared on next start" >&2
+    exit 1
+  fi
+done <<< "${shared_paths}"
 
 apparmor_directory="${project_directory}/apparmor"
 apparmor_profile=claude-code

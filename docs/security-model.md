@@ -77,6 +77,12 @@ Without safeguard, compromised container with access to directory could replace 
 
 `utilities/run.sh` refuses to mount home directory (or one of its parents) and `$HOME/.envs` (or one of its subdirectories), using physical paths so symlinks cannot be used to work around check.
 
+As failsafe, `utilities/run.sh` also refuses to run when these directories are found shared with VM once started (or when VM cannot be reached), which covers Colima sharing them regardless of `mounts: null` and joining running VM that was not started using `utilities/run.sh`.
+
+Limits:
+
+- **Other directories**: other directories found shared with VM (for example those of other instances) are not compared to those passed to `utilities/run.sh`
+
 ### Directories containing `.env` files cannot be mounted
 
 Mounting directory that contains `.env` or `.env.*` files (`.env.sample` and `.env.example` are allowed) is refused to prevent leaking secrets to Claude.
