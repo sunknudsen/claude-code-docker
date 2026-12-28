@@ -124,6 +124,8 @@ When image includes [Node.js](https://nodejs.org/en), npm prefix is set to `~/.l
 > Heads-up: use `--target claude-node` to include Node.js and `--build-arg node_version=<version>` to override default Node.js version.
 
 ```console
+$ export DOCKER_HOST=unix://$HOME/.colima/claude-code/docker.sock
+
 $ docker build \
   --file Dockerfile \
   --tag claude-code:latest \
@@ -266,6 +268,8 @@ Rebuilding image automatically upgrades Claude Code.
 > Heads-up: use `--target claude-node` if image was built with Node.js (see [setup](#setup) step 10).
 
 ```console
+$ export DOCKER_HOST=unix://$HOME/.colima/claude-code/docker.sock
+
 $ docker build \
   --file Dockerfile \
   --no-cache \
@@ -278,6 +282,8 @@ $ docker build \
 Rebuilding images automatically upgrades Codex and OpenCode (see [review using Codex or OpenCode](#review-using-codex-or-opencode)).
 
 ```console
+$ export DOCKER_HOST=unix://$HOME/.colima/claude-code/docker.sock
+
 $ docker build \
   --file reviewers/codex/Dockerfile \
   --no-cache \
@@ -332,6 +338,8 @@ Nothing reviewer stores persists when exiting container (including sign-in, hist
 > Heads-up: `reviewers/codex/config.toml` disables Codex sandbox (which cannot run in container, so container is the sandbox), analytics, feedback and update checks, but whether OpenAI trains on what Codex reads is governed by data controls of account used to sign in.
 
 ```console
+$ export DOCKER_HOST=unix://$HOME/.colima/claude-code/docker.sock
+
 $ docker build \
   --file reviewers/codex/Dockerfile \
   --tag claude-code-reviewer-codex:latest \
@@ -358,6 +366,8 @@ $ utilities/run.sh --reviewer codex $HOME/Code/project
 $ cp reviewers/opencode/.env.sample reviewers/opencode/.env
 
 $ nano reviewers/opencode/opencode.json
+
+$ export DOCKER_HOST=unix://$HOME/.colima/claude-code/docker.sock
 
 $ docker build \
   --file reviewers/opencode/Dockerfile \

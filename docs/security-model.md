@@ -42,6 +42,8 @@ Colima:
 - `--mount none` unless directories are passed to `utilities/run.sh`, which requires (and checks for) Colima 0.10.0 or later
 - Directories passed to `utilities/run.sh` are not saved to `colima.yaml` (`--save-config=false`) and `utilities/run.sh` refuses to run unless `colima.yaml` disables bind mounts (`mounts: null`), so starting Colima without `--mount` shares nothing with VM
 - VM is limited to 2 CPUs, 4 GB of memory and 20 GB of disk for container data (plus 20 GB root disk, `rootDisk` in `colima.yaml.sample`)
+- Foreign architecture emulation is disabled (`binfmt: false` in `colima.yaml.sample`), which `utilities/run.sh` does not check
+- VM is not set as active Docker context (`autoActivate: false` in `colima.yaml.sample`), so `docker` commands run in other terminals do not reach it unless `DOCKER_HOST` is set, which `utilities/run.sh` does not check
 - Directories cannot be added to running VM: `utilities/run.sh` refuses to start instead of restarting VM used by other instances
 - Firewall rules provisioned in VM drop container traffic to host and local network (see [firewall](#firewall-blocks-host-and-local-network))
 - Security updates are installed in VM in background and Docker is updated using `colima update` (see [virtual machine updates](#virtual-machine-updates))
