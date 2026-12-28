@@ -8,6 +8,8 @@ Containers are isolated from macOS host (only explicitly mounted directories are
 
 See [security model](docs/security-model.md) for boundaries, safeguards and known residual risks.
 
+If you wish to support project, please star [repo](https://github.com/sunknudsen/claude-code-docker) and consider a [donation](https://sunknudsen.com/donate).
+
 ## Setup
 
 ### Step 1: clone repo
