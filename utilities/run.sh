@@ -548,6 +548,7 @@ docker run \
   --interactive \
   --label claude-code-docker \
   "${docker_publish_args[@]}" \
+  --pull never \
   --rm \
   --security-opt "apparmor=${apparmor_profile}" \
   --security-opt no-new-privileges:true \

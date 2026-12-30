@@ -54,6 +54,7 @@ Docker:
 - Container runs under Docker default AppArmor profile extended using rules that deny changes to `.git` and `node_modules` (see [AppArmor profile](#apparmor-profile))
 - Container is ephemeral (`--rm`): anything written outside bind mounts and `claude-data` volume is discarded when exiting container
 - Docker socket is not mounted
+- Images are never pulled from registry (`--pull never`), so image that is missing is reported instead of being downloaded under same name
 - Ports are only published when `--publish` is set and are bound to `127.0.0.1`
 - Communication between containers is disabled (`icc: false`)
 - Session packages (`--package`) are installed in ephemeral session image (package names are validated) which is removed when exiting container, so base image is never modified at runtime
