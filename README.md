@@ -2,7 +2,7 @@
 
 ## Run Claude Code on Apple silicon
 
-This [Docker](https://docs.docker.com/) template is used to run [Claude Code](https://code.claude.com/docs/en/overview) in an isolated container on Apple silicon Mac running macOS.
+claude-code-docker runs [Claude Code](https://code.claude.com/docs/en/overview) in hardened [Docker](https://docs.docker.com/) container on Apple silicon Mac.
 
 Containers are isolated from macOS host (only explicitly mounted directories are shared) and run as non-root user with all capabilities dropped. Claude Code data is persisted using `claude-data` volume.
 
