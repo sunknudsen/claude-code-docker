@@ -23,8 +23,10 @@ USER codex
 # Set path
 ENV PATH="/home/codex/.local/bin:${PATH}"
 
-# Install Codex
-RUN curl --fail --location --proto '=https' --show-error --silent https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=true sh
+# Install Codex (temp directory left by installer is removed given Codex cannot clean it up once part of image and
+# warns on every command)
+RUN curl --fail --location --proto '=https' --show-error --silent https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=true sh && \
+    rm --force --recursive /home/codex/.codex/tmp
 
 # Copy instructions
 RUN mkdir --parents /home/codex/.codex
