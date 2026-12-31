@@ -18,6 +18,9 @@ COPY --chmod=644 VERSION /usr/share/claude-code-docker/VERSION
 RUN mkdir --mode=755 /etc/codex
 COPY --chmod=644 reviewers/codex/config.toml /etc/codex/config.toml
 
+# Copy entrypoint
+COPY --chmod=755 reviewers/codex/docker-entrypoint.sh /usr/local/bin/
+
 USER codex
 
 # Set path
@@ -34,3 +37,6 @@ COPY --chmod=644 --chown=codex reviewers/codex/AGENTS.md /home/codex/.codex/AGEN
 
 # Set workdir
 WORKDIR /home/codex
+
+# Set entry point (signs out when container exits)
+ENTRYPOINT ["docker-entrypoint.sh"]

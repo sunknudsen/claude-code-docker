@@ -335,6 +335,8 @@ Nothing reviewer stores persists when exiting container (including sign-in, hist
 
 > Heads-up: once image has been built, run `codex` in container to start Codex and sign in using device code (required every time given nothing persists).
 
+> Heads-up: reviewer signs out when exiting container, so sign-in is revoked by OpenAI instead of only being discarded (which does not happen when container is killed).
+
 > Heads-up: `reviewers/codex/config.toml` disables Codex sandbox (which cannot run in container, so container is the sandbox), analytics, feedback and update checks, but whether OpenAI trains on what Codex reads is governed by data controls of account used to sign in.
 
 ```console
