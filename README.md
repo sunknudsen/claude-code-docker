@@ -158,7 +158,7 @@ Project is shared with container using bind mount and following safeguards apply
 
 > Heads-up: use `--publish <port>[:<port>]` to publish container port to host (bound to `127.0.0.1`).
 
-> Heads-up: use `--reviewer <name>` to run Codex or OpenCode as reviewer instead of Claude Code (see [review using Codex or OpenCode](#review-using-codex-or-opencode)).
+> Heads-up: use `--reviewer <name>` to run Claude Code, Codex or OpenCode as reviewer (see [review using Claude Code, Codex or OpenCode](#review-using-claude-code-codex-or-opencode)).
 
 > Heads-up: use `--allow-env <path|pattern>` to bypass safeguard for .env files matching absolute path (file or directory) or glob pattern (for example `--allow-env "$HOME/Code/project/.env.*"`, patterns must be quoted and can be specified multiple times and `--allow-env "*"` bypasses safeguard entirely).
 
@@ -279,10 +279,16 @@ $ docker build \
 
 ### Step 8: rebuild reviewer images (if applicable)
 
-Rebuilding images automatically upgrades Codex and OpenCode (see [review using Codex or OpenCode](#review-using-codex-or-opencode)).
+Rebuilding images automatically upgrades Claude Code, Codex and OpenCode (see [review using Claude Code, Codex or OpenCode](#review-using-claude-code-codex-or-opencode)).
 
 ```console
 $ export DOCKER_HOST=unix://$HOME/.colima/claude-code/docker.sock
+
+$ docker build \
+  --file reviewers/claude/Dockerfile \
+  --no-cache \
+  --tag claude-code-reviewer-claude:latest \
+  .
 
 $ docker build \
   --file reviewers/codex/Dockerfile \
@@ -319,17 +325,40 @@ $ colima --profile claude-code stop
 
 ## Extras
 
-### Review using Codex or OpenCode
+### Review using Claude Code, Codex or OpenCode
 
-Runs [Codex](https://developers.openai.com/codex/cli) or [OpenCode](https://opencode.ai/docs/) as reviewer (for example to review projects developed using Claude Code) in its own disposable container, using same virtual machine and safeguards as Claude Code (see [security model](docs/security-model.md)). Reviewer can run while Claude Code is running in another terminal, provided project is already mounted.
+Runs Claude Code, [Codex](https://developers.openai.com/codex/cli) or [OpenCode](https://opencode.ai/docs/) as reviewer (for example to review projects developed using Claude Code) in its own disposable container, using same virtual machine and safeguards as Claude Code (see [security model](docs/security-model.md)). Reviewer can run while Claude Code is running in another terminal, provided project is already mounted.
 
 Reviewer runs using its own image and user, without `claude-data` volume, and bind mounts default to read-only (append `:rw` to mount path read-write).
 
-Nothing reviewer stores persists when exiting container (including sign-in, history, sessions and saved approvals), which `AGENTS.md` of reviewer tells it so review is given in conversation (or written to markdown files in project when mounted read-write).
+Nothing reviewer stores persists when exiting container (including sign-in, history, sessions and saved approvals), which instructions of reviewer (`CLAUDE.md` or `AGENTS.md`) tell it so review is given in conversation (or written to markdown files in project when mounted read-write).
 
 > Heads-up: requires Colima to be running to build images (see [setup](#setup) step 7).
 
-> Heads-up: managed settings only apply to Claude Code, so reviewers use their default permissions and may run commands without asking.
+> Heads-up: managed settings of Claude Code (`assets/managed-settings.json`) do not apply to reviewers, which run commands, make web requests and change read-write bind mounts without asking.
+
+> Heads-up: read-only bind mounts do not prevent exfiltration, so prompt injection found in reviewed project or fetched page can have reviewer send out anything readable in container (including its credentials).
+
+#### Claude Code
+
+> Heads-up: once image has been built, run `claude` in container to start Claude Code and sign in using `/login` (required every time given nothing persists).
+
+> Heads-up: `reviewers/claude/managed-settings.json` allows reading, searching, editing, running commands and making web requests without asking so reviewer behaves like Codex and OpenCode (auto and bypass permissions modes stay disabled).
+
+> Heads-up: reviewer signs out when exiting container, so sign-in is revoked by Anthropic instead of only being discarded (which does not happen when container is killed).
+
+> Heads-up: reviewer uses same model family as Claude Code, so it brings fresh context rather than second opinion from different model.
+
+```console
+$ export DOCKER_HOST=unix://$HOME/.colima/claude-code/docker.sock
+
+$ docker build \
+  --file reviewers/claude/Dockerfile \
+  --tag claude-code-reviewer-claude:latest \
+  .
+
+$ utilities/run.sh --reviewer claude $HOME/Code/project
+```
 
 #### Codex
 

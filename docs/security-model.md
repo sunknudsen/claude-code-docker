@@ -240,18 +240,22 @@ Limits:
 
 ### Reviewers
 
-Codex and OpenCode can be run as reviewers using `utilities/run.sh --reviewer <name>` (`reviewers/codex` and `reviewers/opencode`, see extras section of [README](../README.md)), each in its own disposable container.
+Claude Code, Codex and OpenCode can be run as reviewers using `utilities/run.sh --reviewer <name>` (`reviewers/claude`, `reviewers/codex` and `reviewers/opencode`, see extras section of [README](../README.md)), each in its own disposable container.
 
 - Reviewers run in same virtual machine as Claude Code and go through same checks, so safeguards enforced outside agent (bind mount checks, read-only mounts, AppArmor profile, firewall and container restrictions) apply to them
-- Each reviewer has its own image and user name (Claude Code is not installed, users share UID 1001 with Claude Code, so separation comes from containers) and bind mounts are mounted at `/home/<name>/<basename>` (AppArmor rules apply to every home directory)
+- Each reviewer has its own image and user (Claude Code reviewer shares user name with Claude Code, Claude Code is not installed in other reviewers and users share UID 1001 with Claude Code, so separation comes from containers) and bind mounts are mounted at `/home/<name>/<basename>` (AppArmor rules apply to every home directory)
 - `claude-data` volume is not mounted and `reviewers/<name>/.env` is passed in place of `.env`, so reviewers cannot read Claude Code data or variables and Claude Code cannot read variables of reviewers
 - Bind mounts default to read-only (`:rw` mounts them read-write)
 - No volume is mounted, so nothing reviewers store persists when exiting container (sign-ins, history, sessions and saved approvals are discarded)
-- `reviewers/codex/AGENTS.md` and `reviewers/opencode/AGENTS.md` carry same instructions as `assets/CLAUDE.md` and tell reviewers to give review in conversation, or to write context worth keeping to markdown files in project when mounted read-write
+- Claude Code and Codex reviewers sign out when exiting container (`docker-entrypoint.sh` of reviewer runs shell, then signs out), so sign-in is revoked by provider instead of only being discarded, which limits how long leaked credentials stay usable
+- Claude Code reviewer uses its own managed settings (`reviewers/claude/managed-settings.json` in place of `assets/managed-settings.json`), which allow reading, searching, editing, running commands and making web requests without asking so it behaves like other reviewers, while hooks and permission rules found in user or project settings are still ignored and auto and bypass permissions modes stay disabled
+- `reviewers/claude/CLAUDE.md`, `reviewers/codex/AGENTS.md` and `reviewers/opencode/AGENTS.md` carry same instructions as `assets/CLAUDE.md` and tell reviewers to give review in conversation, or to write context worth keeping to markdown files in project when mounted read-write
 
 Limits:
 
-- **Permissions**: managed settings only apply to Claude Code and no permission rules are set for reviewers, so reviewers use their default permissions and may run commands (which have Internet access) or change read-write bind mounts without asking (rules added to `reviewers/opencode/opencode.json` can be overridden by config found in bind mounts)
+- **Permissions**: `assets/managed-settings.json` does not apply to reviewers (Codex and OpenCode use their default permissions and Claude Code reviewer is allowed same actions by its own managed settings), so reviewers may run commands (which have Internet access), make web requests or change read-write bind mounts without asking (rules added to `reviewers/opencode/opencode.json` can be overridden by config found in bind mounts)
+- **Exfiltration**: read-only bind mounts do not prevent exfiltration, so prompt injection found in reviewed project or fetched page can have reviewer send out anything readable in container, including its credentials (sign-in or variables of `reviewers/<name>/.env`)
+- **Sign-out**: sign-out only runs when shell exits (not when container is killed) and only revokes sign-in found in container, so compromised reviewer can remove its credentials to skip sign-out and keep copy sent elsewhere usable, and credentials stay usable during session either way
 - **Codex sandbox**: Codex sandbox (bubblewrap) is disabled (`sandbox_mode = "danger-full-access"` in `reviewers/codex/config.toml`) given it requires user namespaces and mounts which container denies, so container is the sandbox
 - **Cross-agent prompt injection**: compromised agent with access to read-write bind mount may coerce other agents into misbehaving by planting instructions or config files in it
 - **Shared virtual machine**: reviewers and Claude Code instances share virtual machine, so what first escape gives attacker (see [two escapes to reach host](#two-escapes-to-reach-host)) applies across them
@@ -259,7 +263,7 @@ Limits:
 
 ### Stale image detection
 
-`utilities/run.sh` refuses to run image whose version does not match repo version, so safeguards that depend on image (managed settings) are not silently outdated. Only version is compared, so image built from other changes to repo at same version is not detected (rebuild image after changing `Dockerfile` or `assets`). Instructions and settings are copied to `claude-data` volume on first run only, so rebuilding image does not update them on existing installs.
+`utilities/run.sh` refuses to run image whose version does not match repo version, so safeguards that depend on image (managed settings) are not silently outdated. Only version is compared, so image built from other changes to repo at same version is not detected (rebuild image after changing `Dockerfile`, `assets` or `reviewers`). Instructions and settings are copied to `claude-data` volume on first run only, so rebuilding image does not update them on existing installs.
 
 ### Instructions
 
@@ -279,7 +283,7 @@ What compromised container can do by design:
 What is trusted by design:
 
 - **Existing `.git` is trusted as found**: safeguard does not inspect config or hooks already present in `.git` when container starts (for example when project was used without safeguard), inspect `.git/config` and `.git/hooks` on host when in doubt
-- **Supply chain is trusted**: image build trusts Debian packages, Claude Code installer, Node.js release and installers of reviewers (Codex and OpenCode), while session packages run as root when building session image
+- **Supply chain is trusted**: image build trusts Debian packages, Claude Code installer, Node.js release and installers of reviewers (Claude Code, Codex and OpenCode), while session packages run as root when building session image
 
 What requires vulnerability:
 

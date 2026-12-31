@@ -39,8 +39,8 @@ Options:
                 using <host>:<container> notation (defaults to same
                 port on both ends, can be specified multiple times)
   --reviewer <name>
-                Run reviewer (codex or opencode) instead of Claude
-                Code using its own image, without claude-data volume
+                Run reviewer (claude, codex or opencode) using its
+                own image, without claude-data volume
   -h, --help    Show this help message
   -v, --version Show version
 
